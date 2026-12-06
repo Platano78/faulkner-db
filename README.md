@@ -130,6 +130,9 @@ and `gaps.html` under the same path. The port is `VISUALIZATION_PORT` in `docker
 `postgres:15-alpine` image (PostgreSQL licence) is pulled only for this step; the MCP server
 does not use PostgreSQL.
 
+After updating the repository (`git pull`), rebuild the visualization image with
+`docker compose up -d --build`; a plain `up -d` keeps running the old pages.
+
 ## 📖 More documentation
 
 - **[INSTALL.md](INSTALL.md)** - running against FalkorDB on another host, health checks and backups
