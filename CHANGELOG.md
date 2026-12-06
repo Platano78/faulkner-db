@@ -41,6 +41,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `config/graphiti_config.yaml` defaults to `localhost`.
 - Python requirement stated as 3.10+ (the MCP SDK and FastMCP need it); tested on 3.12 and
   3.14.
+- Docs describe search as it works: keyword matching in the graph plus cross-encoder
+  reranking. The vector stage is inactive, `timeframe` is not applied as a date filter (use
+  `get_timeline`), and `query_patterns_semantic` needs `scripts/generate_embeddings.py` first.
+  MCP tool examples no longer show a `source` argument the tools do not take.
+- Historical guides no longer carry destructive reset commands written for an older volume
+  layout.
 
 ### Fixed
 
@@ -67,7 +73,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The extraction log and the two checkpoint JSON files under `ingestion/`: runtime
   state from one installation, now git-ignored.
 - The npm configuration helper from the README quick start: it writes a config for the older
-  7-tool server on port 6379.
+  7-tool server on port 6379. Its README now says not to run it.
+- The MCP config example under config/ (mcp_config.json): read by no code, and described an older tool set.
 
 ## [1.8.0] - 2026-08-18
 

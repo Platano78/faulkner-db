@@ -120,7 +120,10 @@ async def query_decisions(
     timeframe: dict = None,
     limit: int = 15
 ) -> list[dict]:
-    """Search decisions using hybrid graph+vector search. limit: max results (1-50, default 15)."""
+    """Search decisions by keywords (graph match, cross-encoder rerank). A query made only of
+    ids (D-/P-/F- + 8 hex digits) returns those nodes directly. Superseded decisions are
+    prefixed "[SUPERSEDED by X]". timeframe is not applied as a date filter (use get_timeline).
+    limit: max results (1-50, default 15)."""
     return await impl_query_decisions(query, timeframe, limit)
 
 # Tool 3: Add Pattern

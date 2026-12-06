@@ -261,8 +261,8 @@ visualization/
 
 ## 🛡️ Security Notes
 
-- CORS enabled for all origins (development mode)
-- In production, restrict `allow_origins` in server.py
+- No CORS headers: the pages call the API on the same origin, so other sites cannot read it
+- Requests are accepted only for the hosts in `VISUALIZATION_ALLOWED_HOSTS` (default `localhost,127.0.0.1`)
 - No authentication implemented (single-user system)
 - Health endpoint publicly accessible
 

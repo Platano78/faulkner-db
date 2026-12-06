@@ -208,9 +208,7 @@ docker-compose restart <service_name>
 # Rebuild and restart
 docker-compose up -d --force-recreate <service_name>
 
-# Full reset (CAUTION: deletes data!)
-docker-compose down -v
-docker-compose up -d
+# (removed: a destructive reset written for an older volume layout; see README "Troubleshooting")
 ```
 
 ### Common Fixes

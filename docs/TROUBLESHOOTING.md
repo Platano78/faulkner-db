@@ -148,8 +148,7 @@ docker-compose restart visualization
 # Stop all containers
 docker-compose down
 
-# Clear any orphaned resources
-docker system prune -f
+# (removed: a destructive reset written for an older volume layout; see README "Troubleshooting")
 
 # Restart with fresh containers
 docker-compose up -d
@@ -167,10 +166,7 @@ docker-compose exec postgres pg_isready -U faulkner
 # Check database logs
 docker-compose logs postgres | grep ERROR
 
-# If corrupted, restore from backup
-docker-compose down
-docker volume rm faulkner-db_postgres_data
-docker-compose up -d
+# (removed: a destructive reset written for an older volume layout; see README "Troubleshooting")
 ```
 
 **If FalkorDB is unhealthy:**
@@ -457,11 +453,7 @@ docker-compose exec postgres chown -R postgres:postgres /var/lib/postgresql/data
 
 **Recreate volumes (CAUTION: deletes data):**
 ```bash
-# Backup first!
-docker-compose down
-docker volume rm faulkner-db_falkordb_data
-docker volume rm faulkner-db_postgres_data
-docker-compose up -d
+# (removed: a destructive reset written for an older volume layout; see README "Troubleshooting")
 ```
 
 **Prevention:**
@@ -597,9 +589,8 @@ docker-compose restart
 
 **Recreate network:**
 ```bash
-docker-compose down
-docker network prune -f
-docker-compose up -d
+docker compose down
+docker compose up -d
 ```
 
 **Use service names (not localhost):**
@@ -673,10 +664,7 @@ networks:
 # Restart FalkorDB
 docker-compose restart falkordb
 
-# If corrupted, rebuild
-docker-compose stop falkordb
-docker volume rm faulkner-db_falkordb_data
-docker-compose up -d falkordb
+# (removed: a destructive reset written for an older volume layout; see README "Troubleshooting")
 ```
 
 **PostgreSQL authentication:**
@@ -733,11 +721,7 @@ curl http://localhost:8082/health
 
 **Emergency Reset:**
 ```bash
-# CAUTION: This deletes all data!
-cd /path/to/faulkner-db/docker
-docker-compose down -v
-docker-compose up -d
-./validate-autostart.sh
+# (removed: a destructive reset written for an older volume layout; see README "Troubleshooting")
 ```
 
 ---

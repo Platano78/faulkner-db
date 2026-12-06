@@ -46,8 +46,8 @@ asyncio.run(example())
 
 Save it as `example.py` in the clone and run `venv/bin/python example.py`.
 
-A text query such as `await query_decisions("database decisions")` runs the hybrid search.
-The first one downloads two small Hugging Face models (87 MB each, Apache-2.0).
+A text query such as `await query_decisions("database decisions")` matches keywords and reranks
+the hits; the first one downloads a 92 MB cross-encoder model (Apache-2.0).
 
 ## Tests
 

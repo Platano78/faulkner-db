@@ -132,123 +132,7 @@
 
 ## Future Phases
 
-### Phase 7: DevOracle Training (When Ready)
-**Status**: Awaiting Prerequisites
-**Priority**: High
-**Timeline**: When 100+ decisions accumulated
-
-**Prerequisites**:
-- ✅ 100+ decisions in knowledge graph
-- 🔲 Diverse knowledge coverage across domains
-- 🔲 Multiple projects represented
-- 🔲 Quality decision documentation
-
-**Planned Implementation**:
-1. **Data Extraction** (Week 1)
-   - Export all decisions from Faulkner DB
-   - Convert to training format
-   - Generate synthetic examples
-   - Create validation set
-
-2. **Model Training** (Weeks 2-3)
-   - Fine-tune base model (Mistral/Llama 3)
-   - Depth 16 architecture
-   - ~32 hours training time
-   - Validation against known answers
-
-3. **Quantization** (Week 4)
-   - Quantize to 8-bit for efficiency
-   - Test inference performance
-   - Validate accuracy retention
-
-4. **MCP Deployment** (Week 5)
-   - Deploy as additional MCP server
-   - Integrate with existing tools
-   - A/B test against baseline
-   - Monitor performance
-
-**Expected Outcomes**:
-- AI suggests relevant past decisions
-- Predicts potential issues
-- Recommends patterns to apply
-- Identifies gaps automatically
-
----
-
-### Phase 8: Shadow Contracts Integration
-**Status**: Conceptual
-**Priority**: Medium
-**Timeline**: Post-DevOracle
-
-**Game Development Features**:
-1. **NPC Dialog Generation**
-   - Generate NPC conversations from decision patterns
-   - Context-aware dialog trees
-   - Character personality from architectural style
-
-2. **Quest Narrative System**
-   - Quest lines from decision trees
-   - Branching narratives based on choices
-   - Achievement tracking
-
-3. **World-Building Knowledge Graph**
-   - Lore consistency checking
-   - Character relationship mapping
-   - Timeline validation
-
-4. **Procedural Content**
-   - Generate quest content from patterns
-   - Create dialog variations
-   - Dynamic story adaptation
-
-**Technical Approach**:
-- Extend Faulkner DB schema for game entities
-- Add narrative templates
-- LLM-powered content generation
-- Export to Unity/Godot formats
-
----
-
-### Phase 9: Multi-Project Expansion
-**Status**: Conceptual
-**Priority**: Medium
-**Timeline**: As needed
-
-**Features**:
-1. **Project Namespaces**
-   - Isolated knowledge graphs per project
-   - Shared pattern library
-   - Cross-project search
-
-2. **Relationship Tracking**
-   - Dependencies between projects
-   - Shared architectural decisions
-   - Impact analysis across boundaries
-
-3. **Portfolio View**
-   - Organization-wide dashboard
-   - Pattern adoption metrics
-   - Knowledge reuse statistics
-
-**Projects to Include**:
-- 🎮 Empire's Edge (space strategy)
-- 🎮 Shadow Contracts (narrative RPG)
-- 🏗️ Infrastructure decisions
-- 💼 Business process decisions
-
-**Schema Changes**:
-```cypher
-// Add project namespace
-(:Decision {project: "empire-edge", ...})
-(:Pattern {shared: true, ...})
-(:Project {name: "Empire's Edge", ...})
-
-// Cross-project relationships
-(proj1:Project)-[:SHARES_PATTERN]->(pattern:Pattern)
-(proj2:Project)-[:SHARES_PATTERN]->(pattern:Pattern)
-```
-
----
+See the open issues on GitHub for planned work.
 
 ## Version History
 
@@ -274,7 +158,6 @@
 - Performance improvements
 
 ### v2.0.0 (Future)
-- DevOracle integration
 - Multi-project support
 - Advanced analytics
 
@@ -290,7 +173,7 @@
 - ✅ 4 interactive visualizations
 
 ### Future Targets
-- 🎯 100+ decisions documented (for DevOracle)
+- 🎯 100+ decisions documented
 - 🎯 <1s average query time
 - 🎯 99.9% uptime
 - 🎯 10+ MCP tools

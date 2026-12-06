@@ -4,7 +4,7 @@
 [![Python Version](https://img.shields.io/badge/python-tested%203.12%20%7C%203.14-blue)](https://www.python.org/downloads/)
 [![Docker](https://img.shields.io/badge/docker-required-blue.svg)](https://docs.docker.com/get-docker/)
 
-**Faulkner DB gives an AI coding agent a long-term memory of architectural decisions, implementation patterns and failures.** It is an MCP server: the agent records a decision with its rationale and alternatives, and later finds it again by topic, time range or id. Storage is FalkorDB (a CPU-only graph database) with hybrid graph + vector search.
+**Faulkner DB gives an AI coding agent a long-term memory of architectural decisions, implementation patterns and failures.** It is an MCP server: the agent records a decision with its rationale and alternatives, and later finds it again by keywords, by id, or on a timeline. Storage is FalkorDB (a CPU-only graph database); search matches keywords in the graph and reranks the hits with a small cross-encoder model.
 
 ## Who this is for
 
@@ -20,7 +20,7 @@ No GPU is needed. Everything runs on your machine and every port is bound to `12
 ## ✨ Key Features
 
 - **Decisions, patterns, failures** - three node types linked by typed, timestamped edges
-- **Hybrid Search** - graph traversal + vector embeddings + cross-encoder reranking
+- **Search** - keyword matching in the graph, reranked by a cross-encoder model; optional embedding search over patterns
 - **Exact-id lookup** - `query_decisions("D-1a2b3c4d")` returns that decision directly
 - **Supersession markers** - a replaced decision is shown as `[SUPERSEDED by D-…]`, never hidden
 - **Gap Detection** - NetworkX structural analysis (gaps, bridges, communities)
@@ -67,11 +67,10 @@ What gets downloaded, and under which licence:
 |---|---|---|---|
 | `falkordb/falkordb:6.2.1` Docker image | step 1 | 539 MB | [SSPL v1](https://github.com/FalkorDB/FalkorDB/blob/master/LICENSE.txt) (free to self-host; offering it as a service has conditions) |
 | Python packages (`requirements.txt`, CPU PyTorch) | step 2 | see [Installed size](#installed-size) | various open-source licences |
-| `sentence-transformers/all-MiniLM-L6-v2` | first text search | 87 MB | [Apache-2.0](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) |
-| `cross-encoder/ms-marco-MiniLM-L-6-v2` | first text search | 87 MB | [Apache-2.0](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-6-v2) |
+| `cross-encoder/ms-marco-MiniLM-L-6-v2` | first text (non-id) `query_decisions` | 92 MB | [Apache-2.0](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2) |
+| `sentence-transformers/all-MiniLM-L6-v2` | only if you run `scripts/generate_embeddings.py` (for `query_patterns_semantic`) | 92 MB | [Apache-2.0](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) |
 
-The two Hugging Face models are fetched automatically into `~/.cache/huggingface` the first time
-`query_decisions` runs a text (non-id) search.
+Both Hugging Face models are fetched automatically into `~/.cache/huggingface` when first needed.
 
 ### Installed size
 
@@ -139,7 +138,10 @@ does not use PostgreSQL.
 - **Port:** FalkorDB is published on `127.0.0.1:6380` (`FALKORDB_PORT`), not 6379, so it does not
   clash with a local Redis. Inside the compose network it listens on 6379.
 - **Destructive commands:** `FLUSHALL` and `FLUSHDB` are renamed in the compose file so they cannot
-  be called by accident. To start over, stop the stack and delete `docker/data/falkordb`.
+  be called by accident. To start over with an empty graph (this sets aside every stored
+  decision, pattern and failure), stop the stack with `docker compose stop` and rename
+  `docker/data/falkordb` (for example to `docker/data/falkordb.old`) instead of deleting it;
+  `docker compose up -d falkordb` then starts empty, and renaming it back restores the graph.
 
 Connect from Python:
 
@@ -164,21 +166,20 @@ flowchart LR
         TOOLS["Write: add_decision · add_decision_json<br/>add_pattern · add_failure"]
         QUERY["Query: query_decisions · query_patterns_semantic<br/>find_related · get_timeline"]
         ANALYSIS["Structural analysis (NetworkX):<br/>detect_gaps · find_bridge_patterns<br/>find_influential_patterns · find_knowledge_communities<br/>get_graph_summary"]
-        HS["Hybrid search:<br/>graph + vector + reranking"]
+        HS["Search:<br/>graph keywords + reranking"]
     end
 
     subgraph storage["Storage"]
         FK[("FalkorDB<br/>temporal knowledge graph")]
-        CH[("ChromaDB<br/>embeddings")]
-        PG[("PostgreSQL<br/>metadata")]
+        EC[("data/embeddings<br/>pattern embedding cache")]
     end
 
-    CC & AG & HM -->|"MCP (HTTP gateway)"| server
+    CC & AG & HM -->|"MCP over stdio"| server
     TOOLS --> FK
     QUERY --> HS
-    HS --> FK & CH
+    HS --> FK
+    QUERY -.->|query_patterns_semantic| EC
     ANALYSIS --> FK
-    server --> PG
 ```
 
 ### Knowledge graph data model
@@ -210,17 +211,17 @@ Record architectural decision with full context and rationale.
   "description": "Use FalkorDB for temporal graphs",
   "rationale": "CPU-friendly, Redis-compatible, excellent temporal support",
   "alternatives": ["Neo4j", "ArangoDB"],
-  "related_to": [],
-  "source": "manual"
+  "related_to": []
 }
 ```
 
-> **`source` is required as of v1.7.0** unless `FAULKNER_ALLOW_AUTOMATED=true`.
-> Allowed values: `"manual"` (human-curated) or `"reviewed_automated"`
-> (LLM-drafted, human-reviewed). See [Ingestion Guards](#-ingestion-guards-v170).
+The MCP tools record every write with `source: "manual"`. Code that calls the implementations in
+`mcp_server/mcp_tools.py` directly must pass `source="manual"` or `source="reviewed_automated"`
+(see [Ingestion Guards](#-ingestion-guards-v170)).
 
 ### 2. query_decisions
-Hybrid search for decisions by topic/timeframe. Results are scoped to
+Search for decisions by keywords. `timeframe` is accepted but not applied as a date filter
+(its dates are only appended to the query text); use `get_timeline` for date-bounded results. Results are scoped to
 `Decision` nodes (the label predicate is pushed into the graph query, so
 selective scoping does not cost recall). `limit` (1-50, default 15) bounds the
 number of reranked results returned.
@@ -267,8 +268,7 @@ Store successful implementation pattern.
   "name": "CQRS Pattern",
   "implementation": "Separate read/write models with event sourcing",
   "use_cases": ["High-scale systems", "Event-driven architecture"],
-  "context": "Microservices with async communication",
-  "source": "manual"
+  "context": "Microservices with async communication"
 }
 ```
 
@@ -280,8 +280,7 @@ Document what didn't work and lessons learned.
   "attempt": "Used RabbitMQ with 50+ queues",
   "reason_failed": "Performance degradation under load",
   "lesson_learned": "Use Kafka for high-throughput streaming",
-  "alternative_solution": "Migrated to Kafka with topic partitioning",
-  "source": "manual"
+  "alternative_solution": "Migrated to Kafka with topic partitioning"
 }
 ```
 
@@ -296,7 +295,7 @@ Graph traversal to discover related knowledge nodes.
 ```
 
 ### 6. detect_gaps
-Run NetworkX structural analysis to identify knowledge gaps (>85% accuracy).
+Run NetworkX structural analysis to identify knowledge gaps.
 
 ```json
 {}
@@ -348,7 +347,16 @@ Get comprehensive summary of the knowledge graph structure, including node count
 ```
 
 ### 12. query_patterns_semantic
-Semantic search for patterns using sentence-transformers embeddings. More intelligent than keyword matching.
+Semantic search for patterns using sentence-transformers embeddings. It needs an embedding cache,
+which you build (and rebuild after adding patterns) with:
+
+```bash
+set -a; . docker/.env; set +a
+venv/bin/python scripts/generate_embeddings.py --generate
+```
+
+The first run downloads `sentence-transformers/all-MiniLM-L6-v2` (92 MB, Apache-2.0). Without
+the cache the tool returns an `error` telling you to run that command.
 
 ```json
 {
@@ -437,7 +445,7 @@ JSON manifest under `logs/` for traceability.
 |-----------|------------|
 | **Graph Database** | FalkorDB (CPU-only) |
 | **Metadata Store** | PostgreSQL (visualization stack only; unused by the MCP server) |
-| **Embeddings** | sentence-transformers (all-MiniLM-L6-v2) |
+| **Embeddings** | sentence-transformers (all-MiniLM-L6-v2), pattern search only |
 | **Reranking** | cross-encoder/ms-marco-MiniLM-L-6-v2 |
 | **Graph Analysis** | NetworkX |
 | **MCP Server** | Python 3.10+ (FastMCP; tested on 3.12 and 3.14) |
@@ -445,11 +453,10 @@ JSON manifest under `logs/` for traceability.
 
 ## ⚡ Performance
 
-- **Query Time**: <2s (hybrid search with reranking)
-- **Accuracy**: 90%+ on decision queries
-- **Gap Detection**: >85% accuracy
-- **Memory**: Gaming-friendly (FalkorDB: 2GB, PostgreSQL: 1GB)
-- **Scalability**: Tested with 10,000+ nodes
+Design targets from earlier versions, not benchmarks shipped with this release:
+
+- **Query time**: under 2 s for a text search with reranking (the server logs a warning above that)
+- **Memory**: compose limits FalkorDB to 2 GB and PostgreSQL to 1 GB
 
 ## 🔧 Configuration
 

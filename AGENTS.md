@@ -23,7 +23,8 @@ Tell the user what will be downloaded and get a yes first:
 |---|---|---|
 | `falkordb/falkordb:6.2.1` Docker image | 539 MB | SSPL v1 (self-hosting is free; offering it as a service has conditions) |
 | Python packages with CPU-only PyTorch | about 1.3 GB installed | open-source licences |
-| Two Hugging Face models, fetched on the first text search | 87 MB each | Apache-2.0 |
+| `cross-encoder/ms-marco-MiniLM-L-6-v2`, fetched on the first text search | 92 MB | Apache-2.0 |
+| `sentence-transformers/all-MiniLM-L6-v2`, only for `scripts/generate_embeddings.py` | 92 MB | Apache-2.0 |
 
 Requirements: Docker with `docker compose` (v2), Python 3.10 or newer with `venv`
 (tested on 3.12 and 3.14). No GPU.
@@ -42,6 +43,7 @@ Set `FALKORDB_PASSWORD` in `docker/.env`. Ask the user for a password, or genera
 them where it is stored:
 
 ```bash
+# GNU sed (Linux). On macOS write `sed -i ''` instead of `sed -i`.
 sed -i "s/^FALKORDB_PASSWORD=$/FALKORDB_PASSWORD=$(openssl rand -hex 16)/" .env
 docker compose up -d falkordb
 cd ..
@@ -73,11 +75,13 @@ The smoke test leaves one decision whose description starts with `Smoke test:`; 
 
 ## 5. Connect the MCP client and record something
 
-Register the server with absolute paths and the password from `docker/.env`. For Claude Code:
+Register the server with absolute paths and the password from `docker/.env`. For Claude Code,
+from the repository root:
 
 ```bash
+set -a; . docker/.env; set +a
 claude mcp add faulkner-db \
-  -e FALKORDB_HOST=localhost -e FALKORDB_PORT=6380 -e FALKORDB_PASSWORD=<password from docker/.env> \
+  -e FALKORDB_HOST=localhost -e FALKORDB_PORT=6380 -e FALKORDB_PASSWORD="$FALKORDB_PASSWORD" \
   -- "$PWD/venv/bin/python" "$PWD/mcp_server/server_fastmcp.py"
 ```
 
@@ -91,8 +95,9 @@ Then use the tools:
   `{"decision_id": "D-xxxxxxxx", "status": "created"}`. Longer text is clamped, not rejected,
   and a `warning` field says so.
 - `query_decisions` with `{"query": "D-xxxxxxxx"}` returns that decision (`"source": "id"`,
-  `metadata.node_id`). A text query (`{"query": "database choice"}`) runs the hybrid search; the
-  first one downloads the two models from section 2.
+  `metadata.node_id`). A text query (`{"query": "database choice"}`) matches keywords and reranks;
+  the first one downloads the cross-encoder from section 2. `timeframe` does not filter by
+  date; use `get_timeline` for that.
 
 If the user asks where their data is: in the FalkorDB graph, persisted on disk in
 `docker/data/falkordb`. There is no separate output file.
@@ -110,7 +115,8 @@ venv/bin/python -c "import asyncio; from mcp_server import mcp_tools as t; print
   `0.0.0.0`: FalkorDB has one shared password and no TLS.
 - Never commit `docker/.env`, and do not paste the password into shared logs or issues.
 - Ask before any download (section 2).
-- Do not delete `docker/data/`: it is the user's graph.
+- Do not delete or move `docker/data/`: it is the user's graph. If the user wants to start
+  over, follow README "Security Configuration" (rename, never delete) after they confirm.
 - Scripts that write to the graph (`scripts/mark_superseded.py`, `scripts/repair_malformed_decisions.py`,
   `scripts/purge_*.py`) are dry runs unless given `--apply`. Show the user the dry run first.
 - Run the tests only when the user asks or after you changed code:

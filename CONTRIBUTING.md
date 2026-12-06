@@ -56,10 +56,9 @@ By participating in this project, you agree to maintain a respectful and inclusi
 
 ### Prerequisites
 
-- Python 3.8+
+- Python 3.10+ (tested on 3.12 and 3.14)
 - Docker and Docker Compose
 - Git
-- Node.js 16+ (for npm package development)
 
 ### Local Development
 

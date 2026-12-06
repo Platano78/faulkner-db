@@ -1,8 +1,8 @@
 # faulkner-db-config
 
-> **Historical document.** Written for an earlier setup: ports, paths and commands here may no longer
-> match the code. To install and run Faulkner DB today, follow the Quick Start in
-> [README.md](../README.md) (or [AGENTS.md](../AGENTS.md) if you are an AI agent).
+> **Obsolete: do not run this helper.** It writes a config for the older 7-tool server
+> (`mcp_server.server`) on port 6379 with a placeholder path and no password. Register the
+> server as shown in [README.md](../README.md), "Connect your MCP client".
 
 
 > Configure Claude Desktop/Code to use Faulkner DB MCP server

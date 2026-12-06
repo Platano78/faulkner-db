@@ -93,10 +93,9 @@ docker-compose build visualization
 docker-compose up -d --build
 ```
 
-### Reset Data (DANGER!)
+### Reset Data
 ```bash
-# Stop services and remove volumes
-docker-compose down -v
+# (removed: a destructive reset written for an older volume layout; see README "Troubleshooting")
 
 # Restart with fresh databases
 docker-compose up -d
