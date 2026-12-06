@@ -35,7 +35,7 @@ cd faulkner-db
 # 1. Start FalkorDB (the graph database) in Docker
 cd docker
 test -e .env || cp .env.example .env    # never overwrites an existing config
-#    now edit docker/.env and set FALKORDB_PASSWORD to a password of your choice
+#    now edit .env (that is, docker/.env) and set FALKORDB_PASSWORD to a password of your choice
 docker compose up -d falkordb
 cd ..
 
@@ -144,10 +144,11 @@ does not use PostgreSQL.
   clash with a local Redis. Inside the compose network it listens on 6379.
 - **Destructive commands:** `FLUSHALL` and `FLUSHDB` are renamed in the compose file so they cannot
   be called by accident. To start over with an empty graph (this sets aside every stored
-  decision, pattern and failure), stop the stack with `docker compose stop` and rename
-  `docker/data/falkordb` (for example to `docker/data/falkordb.old`) instead of deleting it;
-  `docker compose up -d falkordb` then starts empty, and renaming it back restores the graph.
-  When Docker created `docker/data` as root, the rename needs `sudo`.
+  decision, pattern and failure), remove the containers with `docker compose down` (never
+  with `-v`), rename `docker/data/falkordb` (for example to `docker/data/falkordb.old`) instead
+  of deleting it, then run `docker compose up -d falkordb`, which starts empty. To restore,
+  `docker compose down` again, rename the folder back, and start it. When Docker created
+  `docker/data` as root, the rename needs `sudo`.
 
 Connect from Python:
 
@@ -295,7 +296,7 @@ Graph traversal to discover related knowledge nodes.
 
 ```json
 {
-  "node_id": "D-abc123",
+  "node_id": "D-abcdef12",
   "depth": 2
 }
 ```
