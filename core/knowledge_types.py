@@ -16,6 +16,7 @@ class Decision(BaseModel):
     source: Optional[str] = Field(None, description="Data source: claude_code or claude_desktop")
     collection: Optional[str] = Field(None, description="ChromaDB collection: alpha or beta")
     project: Optional[str] = Field(None, description="Project name where decision was made")
+    superseded_by: Optional[str] = Field(None, description="Id of the decision that replaces this one (set by scripts/mark_superseded.py)")
 
     @field_validator('alternatives', 'related_to', mode='before')
     @classmethod

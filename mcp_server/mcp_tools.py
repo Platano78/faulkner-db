@@ -87,6 +87,141 @@ def _get_networkx_analyzer():
     return _networkx_analyzer
 
 
+# --- Exact-ID lookup + supersession markers ---
+
+import re
+
+_NODE_ID_RE = re.compile(r"^[DPF]-[0-9a-f]{8}$")
+
+
+def _parse_id_query(query: str) -> List[str]:
+    """Return the node ids if the stripped query consists ONLY of node ids
+    (separated by whitespace and/or commas), else []. Duplicates dropped, order kept."""
+    tokens = [t for t in re.split(r"[\s,]+", (query or "").strip()) if t]
+    if not tokens or not all(_NODE_ID_RE.match(t) for t in tokens):
+        return []
+    return list(dict.fromkeys(tokens))
+
+
+def _row_content(props: Dict[str, Any]) -> str:
+    """Content text for an id-fetched node, same shape as graph_traversal rows."""
+    if props.get("description") is not None or props.get("rationale") is not None:
+        content = f"{props.get('description', '')} {props.get('rationale', '')}"
+        alts = props.get("alternatives", "")
+        if alts:
+            content += " " + (" ".join(alts) if isinstance(alts, list) else str(alts))
+        return content.strip()
+    parts = [props.get(k) for k in ("name", "implementation", "attempt", "reason_failed", "lesson_learned") if props.get(k)]
+    return " ".join(str(p) for p in parts).strip()
+
+
+def _fetch_nodes_by_id(ids: List[str]) -> List[Dict[str, Any]]:
+    """Fetch nodes by exact id (parameterized), returned in `ids` order, missing ids skipped."""
+    result = _get_client().db.graph.query("MATCH (n) WHERE n.id IN $ids RETURN n", {"ids": ids})
+    by_id: Dict[str, Dict[str, Any]] = {}
+    for rec in result.result_set or []:
+        node = rec[0]
+        props = dict(node.properties)
+        if getattr(node, "labels", None):
+            props["type"] = node.labels[0]
+        by_id[props.get("id")] = props
+    rows = []
+    for nid in ids:
+        props = by_id.get(nid)
+        if not props:
+            continue
+        rows.append({
+            "content": _row_content(props),
+            "score": 1.0,
+            "source": "id",
+            "timestamp": props.get("timestamp", ""),
+            "metadata": {
+                "node_id": nid,
+                "description": props.get("description", props.get("name", "")),
+                "rationale": props.get("rationale", ""),
+                "alternatives": props.get("alternatives", ""),
+                **({"superseded_by": props["superseded_by"]} if props.get("superseded_by") else {}),
+            },
+        })
+    return rows
+
+
+def _apply_supersession(rows: List[Dict[str, Any]]) -> None:
+    """Add metadata.superseded_by and the '[SUPERSEDED by X] ' content prefix, in place.
+    Results are never removed. A lookup failure leaves rows unmarked (logged)."""
+    ids = list({r.get("metadata", {}).get("node_id") for r in rows if r.get("metadata", {}).get("node_id")})
+    if not ids:
+        return
+    try:
+        res = _get_client().db.graph.query(
+            "MATCH (n) WHERE n.id IN $ids AND n.superseded_by IS NOT NULL RETURN n.id, n.superseded_by",
+            {"ids": ids},
+        )
+        sup = {rec[0]: rec[1] for rec in (res.result_set or []) if rec[1]}
+    except Exception as e:
+        print(f"Warning: supersession lookup failed: {e}", file=sys.stderr)
+        return
+    for r in rows:
+        nid = r.get("metadata", {}).get("node_id")
+        by = sup.get(nid)
+        if by:
+            r["metadata"]["superseded_by"] = by
+            prefix = f"[SUPERSEDED by {by}] "
+            if not r["content"].startswith(prefix):
+                r["content"] = prefix + r["content"]
+
+
+# --- Tool-call markup guard (add_decision) ---
+
+_MARKUP_RE = re.compile(r"</?(?:rationale|description|parameter|invoke|antml:[a-z_]+)\b[^>]*>")
+# A leak is structural: a closing </rationale>, a named <parameter name="..."> opener, or
+# closers dangling at the very end. Prose that merely discusses tags is left alone.
+_LEAK_RE = re.compile(r'</rationale>|<parameter\s+name="|(?:</(?:parameter|invoke|rationale)>\s*)+\Z')
+_PARAM_RE = re.compile(r'<parameter\s+name="(alternatives|related_to)">(.*?)(?:</parameter>|(?=<parameter\s+name=)|\Z)', re.S)
+
+
+def _recover_markup(description: str, rationale: str, alternatives: List[str], related_to: List[str]):
+    """Tool-call XML occasionally leaks into the `rationale` argument (a client
+    serialisation fault: `...</rationale><parameter name="alternatives">[...]`).
+    Recover what is parseable: text before `</rationale>` stays the rationale, the
+    alternatives / related_to JSON arrays fill those fields when the caller left
+    them empty. Anything left that still looks like markup is rejected, never stored.
+    Returns (rationale, alternatives, related_to, notes); raises ValueError on rejection."""
+    notes: List[str] = []
+    if description and _LEAK_RE.search(description):
+        raise ValueError("description contains tool-call markup (</rationale>, <parameter ...>); resend as plain text")
+    if not rationale or not _LEAK_RE.search(rationale):
+        return rationale, alternatives, related_to, notes
+    head, sep, tail = rationale.partition("</rationale>")
+    if not sep:
+        # trailing closers only (</parameter></invoke>): strip them
+        m0 = _LEAK_RE.search(rationale)
+        head, tail = rationale[:m0.start()], rationale[m0.start():]
+    found = {}
+    for m in _PARAM_RE.finditer(tail):
+        try:
+            val = json.loads(m.group(2).strip())
+        except json.JSONDecodeError:
+            raise ValueError(f"rationale contains malformed <parameter name=\"{m.group(1)}\"> markup; resend fields separately")
+        if not isinstance(val, list) or not all(isinstance(v, str) for v in val):
+            raise ValueError(f"<parameter name=\"{m.group(1)}\"> in rationale is not a JSON list of strings")
+        found[m.group(1)] = val
+    leftover = _PARAM_RE.sub("", tail)
+    leftover = _MARKUP_RE.sub("", leftover).strip()
+    if leftover:
+        raise ValueError("rationale contains unrecognised tool-call markup after </rationale>; resend as plain text")
+    if _LEAK_RE.search(head):
+        raise ValueError("rationale contains tool-call markup; resend as plain text")
+    if "alternatives" in found and not alternatives:
+        alternatives = found["alternatives"]
+        notes.append("recovered alternatives from markup in rationale")
+    if "related_to" in found and not related_to:
+        related_to = found["related_to"]
+        notes.append("recovered related_to from markup in rationale")
+    notes.append("stripped tool-call markup from rationale")
+    return head.rstrip(), alternatives, related_to, notes
+
+
 @track_tool
 async def add_decision(
     description: str,
@@ -103,9 +238,15 @@ async def add_decision(
     except IngestionRejected as e:
         return {"status": "rejected", "reason": str(e)}
 
+    warnings: List[str] = []
+    try:
+        rationale, alternatives, related_to, notes = _recover_markup(description, rationale, alternatives, related_to)
+    except ValueError as e:
+        return {"status": "rejected", "reason": str(e)}
+    warnings.extend(notes)
+
     # Clamp-and-preserve: over-cap inputs are truncated (not rejected); the
     # full original text is archived to data/overflow_capture.jsonl.
-    warnings: List[str] = []
     description, w = _clamp_and_capture("add_decision", "description", description, _max_len(DecisionInput, "description"))
     if w:
         warnings.append(w)
@@ -166,25 +307,41 @@ async def query_decisions(
         limit: Maximum number of results to return (1-50, default 15).
     """
     limit = max(1, min(limit, 50))
+
+    # Exact-ID lookup: a query made only of node ids fetches those nodes directly.
+    ids = _parse_id_query(query)
+    if ids:
+        try:
+            id_rows = _fetch_nodes_by_id(ids[:50])
+        except Exception as e:
+            print(f"Warning: id lookup failed, falling back to search: {e}", file=sys.stderr)
+            id_rows = []
+        if id_rows:
+            id_rows = id_rows[:limit]
+            _apply_supersession(id_rows)
+            return id_rows
+
     # Build query string with timeframe if provided
     if timeframe:
         query_with_time = f"{query} in {timeframe.get('start', '')} to {timeframe.get('end', '')}"
     else:
         query_with_time = query
-    
+
     # Execute hybrid search, scoped to Decision nodes and honoring the requested limit
     results, metrics = await hybrid_search(query_with_time, _get_client(), node_label="Decision", top_k=limit)
-    
-    return [
+
+    rows = [
         {
             'content': r['content'],
             'score': r.get('rerank_score', r.get('score', 0)),
             'source': r.get('source', 'unknown'),
             'timestamp': r.get('timestamp', ''),
-            'metadata': r.get('metadata', {})
+            'metadata': dict(r.get('metadata', {}))
         }
         for r in results[:limit]
     ]
+    _apply_supersession(rows)
+    return rows
 
 
 @track_tool
