@@ -134,6 +134,11 @@ set -a; . docker/.env; set +a
 venv/bin/python -c "import asyncio; from mcp_server import mcp_tools as t; print(asyncio.run(t.add_decision('Use FalkorDB for the knowledge graph', 'CPU-only, Redis protocol, runs in one container', ['Neo4j'], [], source='manual')))"
 ```
 
+The arguments are, in order: `description` (10-2000 characters), `rationale` (20-5000
+characters), `alternatives` (list of strings, may be `[]`), `related_to` (list of decision ids,
+may be `[]`), then `source='manual'` as a keyword. Calls from Python must pass `source`; the MCP
+tool sets it for you. The return value is the same dict as the MCP tool's.
+
 ## 6. Rules
 
 - Keep every port bound to `127.0.0.1` (the compose file already does). Do not change it to
