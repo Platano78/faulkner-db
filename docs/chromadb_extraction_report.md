@@ -1,5 +1,10 @@
 # Agent Genesis ChromaDB Extraction Report
 
+> **Historical document.** Written for an earlier setup: ports, paths and commands here may no longer
+> match the code. To install and run Faulkner DB today, follow the Quick Start in
+> [README.md](../README.md) (or [AGENTS.md](../AGENTS.md) if you are an AI agent).
+
+
 **Date:** 2025-11-29  
 **Script:** `/path/to/faulkner-db/ingestion/agent_genesis_chromadb_extractor.py`  
 **Status:** ✅ **SUCCESS** (with fixes applied)

@@ -40,7 +40,7 @@ By participating in this project, you agree to maintain a respectful and inclusi
    - Update documentation as needed
 4. **Ensure all tests pass**:
    ```bash
-   pytest tests/ -v
+   venv/bin/python -m pytest tests/ -v
    ```
 5. **Commit with clear messages**:
    ```bash
@@ -68,38 +68,37 @@ By participating in this project, you agree to maintain a respectful and inclusi
 git clone https://github.com/YOUR_USERNAME/faulkner-db.git
 cd faulkner-db
 
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
+# Create virtual environment and install (CPU-only PyTorch)
+python3 -m venv venv
+venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
+venv/bin/pip install -r requirements.txt
 
-# Install dependencies
-pip install -r requirements.txt
-pip install -e ".[dev]"  # Install development dependencies
+# Unit tests: no FalkorDB needed
+venv/bin/python -m pytest tests/ -q
 
-# Start Docker stack
+# For an end-to-end check, start FalkorDB and run the smoke test (README "Quick Start")
 cd docker
-cp .env.example .env
-# Edit .env to set POSTGRES_PASSWORD
-docker-compose up -d
-
-# Run tests
-pytest tests/ -v
+test -e .env || cp .env.example .env   # then set FALKORDB_PASSWORD in docker/.env
+docker compose up -d falkordb
+cd ..
+set -a; . docker/.env; set +a
+venv/bin/python scripts/smoke_test.py
 ```
+
+New test files under `tests/` match the `.gitignore` pattern `test_*.py`, so add them with
+`git add -f tests/test_<name>.py`.
 
 ### Running Tests
 
 ```bash
 # All tests
-pytest tests/ -v
+venv/bin/python -m pytest tests/ -v
 
 # Specific test file
-pytest tests/test_knowledge_types.py -v
+venv/bin/python -m pytest tests/test_ingestion_guards.py -v
 
 # With coverage
-pytest tests/ --cov=core --cov=mcp_server --cov-report=html
-
-# Watch mode (requires pytest-watch)
-ptw tests/
+venv/bin/python -m pytest tests/ --cov=core --cov=mcp_server --cov-report=html
 ```
 
 ### Code Style

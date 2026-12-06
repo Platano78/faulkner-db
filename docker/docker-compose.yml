@@ -1,16 +1,16 @@
 services:
   # FalkorDB service (Redis-compatible graph database)
   falkordb:
-    image: falkordb/falkordb:latest
+    image: falkordb/falkordb:6.2.1
     container_name: faulkner-db-falkordb
     ports:
-      - "${FALKORDB_PORT}:6379"  # Redis protocol - auth via requirepass
-      - "${FALKORDB_REST_PORT:-8082}:8080"  # REST API
+      # Bound to localhost only: FalkorDB has no TLS and one shared password.
+      - "127.0.0.1:${FALKORDB_PORT:-6380}:6379"
     environment:
       - FALKORDB_MEMORY_LIMIT=${FALKORDB_MEMORY_LIMIT}
       - FALKORDB_PERSISTENCE=${FALKORDB_PERSISTENCE}
       - FALKORDB_LOG_LEVEL=${FALKORDB_LOG_LEVEL}
-      - REDIS_ARGS=--appendonly yes --appendfsync everysec --save 60 1 --save 30 100 --requirepass ${FALKORDB_PASSWORD:-changeme} --rename-command FLUSHALL FAULKNER_ADMIN_FLUSH_7x9k2m --rename-command FLUSHDB FAULKNER_ADMIN_FLUSHDB_3p8q1n
+      - REDIS_ARGS=--appendonly yes --appendfsync everysec --save 60 1 --save 30 100 --requirepass ${FALKORDB_PASSWORD:?set FALKORDB_PASSWORD in docker/.env} --rename-command FLUSHALL FAULKNER_ADMIN_FLUSH_7x9k2m --rename-command FLUSHDB FAULKNER_ADMIN_FLUSHDB_3p8q1n
     env_file:
       - .env
     labels:
@@ -24,7 +24,7 @@ services:
     networks:
       - faulkner-network
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${FALKORDB_PASSWORD:-changeme}", "ping"]
+      test: ["CMD", "redis-cli", "-a", "${FALKORDB_PASSWORD}", "--no-auth-warning", "ping"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -47,7 +47,7 @@ services:
     image: postgres:15-alpine
     container_name: faulkner-db-postgres
     ports:
-      - "${POSTGRES_PORT}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     environment:
       - POSTGRES_DB=${POSTGRES_DB}
       - POSTGRES_USER=${POSTGRES_USER}
@@ -88,17 +88,18 @@ services:
     build: ../visualization
     container_name: faulkner-db-visualization
     ports:
-      - "${VISUALIZATION_PORT}:8082"  # Web visualization interface
+      - "127.0.0.1:${VISUALIZATION_PORT:-8086}:8082"  # Web visualization interface
     depends_on:
       falkordb:
         condition: service_healthy
       postgres:
         condition: service_healthy
     environment:
-      - FALKORDB_HOST=${FALKORDB_HOST}
-      - FALKORDB_PORT=${FALKORDB_PORT}
+      # Container-to-container: the service name and FalkorDB's internal port.
+      - FALKORDB_HOST=falkordb
+      - FALKORDB_PORT=6379
       - FALKORDB_PASSWORD=${FALKORDB_PASSWORD}
-      - POSTGRES_HOST=${POSTGRES_HOST}
+      - POSTGRES_HOST=postgres
       - POSTGRES_DB=${POSTGRES_DB}
       - POSTGRES_USER=${POSTGRES_USER}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}

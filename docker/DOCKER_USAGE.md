@@ -1,5 +1,10 @@
 # Faulkner DB - Docker Desktop Usage Guide
 
+> **Historical document.** Written for an earlier setup: ports, paths and commands here may no longer
+> match the code. To install and run Faulkner DB today, follow the Quick Start in
+> [README.md](../README.md) (or [AGENTS.md](../AGENTS.md) if you are an AI agent).
+
+
 ## Prerequisites
 
 - **Docker Desktop for Windows** installed and running

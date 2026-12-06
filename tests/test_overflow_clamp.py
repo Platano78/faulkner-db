@@ -178,7 +178,7 @@ async def test_add_decision_json_round_trip_with_overflow(fake_client, overflow_
         "related_to": [],
     })
 
-    add_decision_json_fn = server.add_decision_json.fn
+    add_decision_json_fn = getattr(server.add_decision_json, "fn", server.add_decision_json)
     result = await add_decision_json_fn(payload)
 
     assert result["status"] == "created"
@@ -196,7 +196,7 @@ async def test_add_decision_json_round_trip_with_overflow(fake_client, overflow_
 @pytest.mark.asyncio
 async def test_add_decision_json_rejects_malformed_json(fake_client, overflow_log, monkeypatch):
     server = _import_server_fastmcp_with_stubbed_health(monkeypatch)
-    add_decision_json_fn = server.add_decision_json.fn
+    add_decision_json_fn = getattr(server.add_decision_json, "fn", server.add_decision_json)
 
     result = await add_decision_json_fn("{not valid json")
 
@@ -234,7 +234,7 @@ async def test_add_decision_json_wrong_typed_field_returns_clean_error(fake_clie
         "alternatives": "Z",
     })
 
-    add_decision_json_fn = server.add_decision_json.fn
+    add_decision_json_fn = getattr(server.add_decision_json, "fn", server.add_decision_json)
     result = await add_decision_json_fn(payload)
 
     assert result["status"] == "error"

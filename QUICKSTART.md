@@ -1,207 +1,65 @@
 # Faulkner DB - Quick Start Guide
 
-## 🚀 Installation & Setup
-
-### Step 1: Install Python Dependencies
-
-```bash
-cd /path/to/faulkner-db
-pip install -r requirements.txt
-```
-
-### Step 2: Start Docker Stack
+Install and verify with the **Quick Start in [README.md](README.md)** (AI agents: [AGENTS.md](AGENTS.md)).
+This page shows what to do next. The examples assume you are in the clone with FalkorDB
+running and its settings loaded:
 
 ```bash
-cd docker
-chmod +x start.sh stop.sh
-./start.sh
+set -a; . docker/.env; set +a
 ```
 
-This starts:
-- FalkorDB (port 6379) - Graph database
-- PostgreSQL (port 5432) - Metadata storage
+## Through your MCP client
 
-### Step 3: Verify Docker Services
+Once the client has the server registered (README, "Connect your MCP client"), ask it in
+plain words, for example "record in faulkner-db that we chose Postgres over MongoDB because we
+need transactions". The tools it will use:
 
-```bash
-docker-compose ps
-```
+- `add_decision` / `add_decision_json`, `add_pattern`, `add_failure` to record
+- `query_decisions`, `query_patterns_semantic`, `find_related`, `get_timeline` to look things up
+- `detect_gaps`, `find_influential_patterns`, `find_knowledge_communities`,
+  `find_bridge_patterns`, `get_graph_summary` for structure
 
-Expected output:
-```
-NAME                    STATUS
-faulkner-db-falkordb    Up (healthy)
-faulkner-db-postgres    Up (healthy)
-```
+## From Python
 
-### Step 4: Run MCP Server
-
-```bash
-cd /path/to/faulkner-db/mcp_server
-python server.py
-```
-
-Expected output:
-```
-Faulkner DB MCP Server started
-Available tools: ['add_decision', 'query_decisions', ...]
-```
-
-## 🧪 Running Tests
-
-```bash
-cd /path/to/faulkner-db
-
-# Run all tests
-pytest tests/ -v
-
-# Run specific test suite
-pytest tests/test_knowledge_types.py -v
-pytest tests/test_hybrid_search.py -v
-pytest tests/test_gap_detector.py -v
-pytest tests/test_mcp_tools.py -v
-
-# Run with coverage
-pytest tests/ --cov=core --cov=mcp_server -v
-```
-
-## 📊 Usage Examples
-
-### Example 1: Add a Decision
+The tool implementations can be called directly. Writes need a `source` of `"manual"` or
+`"reviewed_automated"` (see README, "Ingestion Guards"); the MCP tools set `"manual"` for you.
 
 ```python
 import asyncio
-from mcp_server.mcp_tools import add_decision
+from mcp_server.mcp_tools import add_decision, query_decisions
 
 async def example():
-    result = await add_decision(
-        description="Use FalkorDB for temporal knowledge graph",
-        rationale="CPU-friendly, Redis-compatible, supports temporal queries",
-        alternatives=["Neo4j", "ArangoDB", "TigerGraph"],
-        related_to=[]
+    added = await add_decision(
+        description="Use FalkorDB for the knowledge graph",
+        rationale="CPU-only, speaks the Redis protocol, runs in one container",
+        alternatives=["Neo4j", "ArangoDB"],
+        related_to=[],
+        source="manual",
     )
-    print(f"Created: {result['decision_id']}")
+    print(added)                      # {'decision_id': 'D-xxxxxxxx', 'status': 'created'}
+
+    rows = await query_decisions(added["decision_id"])
+    print(rows[0]["metadata"]["node_id"], rows[0]["source"])   # D-xxxxxxxx id
 
 asyncio.run(example())
 ```
 
-### Example 2: Query Decisions
+Save it as `example.py` in the clone and run `venv/bin/python example.py`.
 
-```python
-from mcp_server.mcp_tools import query_decisions
+A text query such as `await query_decisions("database decisions")` runs the hybrid search.
+The first one downloads two small Hugging Face models (87 MB each, Apache-2.0).
 
-async def example():
-    results = await query_decisions(
-        query="database decisions in Q3 2024",
-        timeframe={
-            "start": "2024-07-01",
-            "end": "2024-09-30"
-        }
-    )
-    for r in results:
-        print(f"Score: {r['score']:.2f} - {r['content']}")
-
-asyncio.run(example())
-```
-
-### Example 3: Detect Knowledge Gaps
-
-```python
-from mcp_server.mcp_tools import detect_gaps
-
-async def example():
-    gaps = await detect_gaps()
-    for gap in gaps:
-        print(f"{gap['severity']}: {gap['recommendation']}")
-
-asyncio.run(example())
-```
-
-## 🔧 Configuration
-
-### Graphiti Config
-Edit `config/graphiti_config.yaml`:
-- FalkorDB connection settings
-- PostgreSQL metadata store
-- Performance tuning
-
-### MCP Config
-Edit `config/mcp_config.json`:
-- Tool enablement
-- Hybrid search parameters
-- Gap detection thresholds
-
-## 📈 Performance Targets
-
-- ✅ Hybrid Search: <2s
-- ✅ Gap Detection: >85% accuracy
-- ✅ Query Precision: 90%+
-- ✅ Memory Usage: Gaming-friendly (FalkorDB 2GB, PostgreSQL 1GB)
-
-## 🛑 Stopping Services
+## Tests
 
 ```bash
-cd /path/to/faulkner-db/docker
-./stop.sh
+venv/bin/python -m pytest tests/ -q      # unit tests, no FalkorDB needed
+venv/bin/python scripts/smoke_test.py    # end-to-end against your FalkorDB
 ```
 
-## 🔍 Troubleshooting
+## Stopping and starting
 
-### Docker services won't start
 ```bash
-# Check logs
-docker-compose logs -f
-
-# Restart services
-docker-compose restart
+cd docker
+docker compose stop        # keeps your data in docker/data/
+docker compose up -d falkordb
 ```
-
-### Tests failing
-```bash
-# Ensure dependencies installed
-pip install -r requirements.txt
-
-# Check Python path
-export PYTHONPATH=/path/to/faulkner-db:$PYTHONPATH
-```
-
-### MCP server errors
-```bash
-# Check if FalkorDB is running
-redis-cli -p 6379 ping
-
-# Check PostgreSQL
-psql -h localhost -U graphiti -d graphiti -c "SELECT 1"
-```
-
-## 📚 Next Steps
-
-1. **Add Your First Decision**: Start documenting architectural choices
-2. **Build Knowledge Graph**: Add patterns and failures as you learn
-3. **Query Your Knowledge**: Use hybrid search to find past decisions
-4. **Detect Gaps**: Identify missing connections in your architecture
-5. **Integrate with Claude**: Use MCP tools in Claude Desktop
-
-## 🎯 Key Features
-
-- ✅ **Temporal Queries**: Track decisions over time
-- ✅ **Hybrid Search**: Graph + vector + reranking
-- ✅ **Gap Detection**: NetworkX structural analysis
-- ✅ **MCP Integration**: 13 tools for Claude Desktop/Code
-- ✅ **Docker Deployment**: One-command startup
-- ✅ **CPU-Only**: Gaming-friendly, no GPU required
-
-## 📖 Full Documentation
-
-See [README.md](README.md) for complete documentation.
-
-## 🤝 Support
-
-For issues or questions:
-- Check [README.md](README.md)
-- Review test files in `tests/`
-- Inspect Docker logs: `docker-compose logs`
-
----
-
-**Built with**: Python 3.11+ • FalkorDB • PostgreSQL • NetworkX • sentence-transformers

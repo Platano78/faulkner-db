@@ -1,5 +1,10 @@
 # Agent Genesis + Faulkner-DB Integration Setup
 
+> **Historical document.** Written for an earlier setup: ports, paths and commands here may no longer
+> match the code. To install and run Faulkner DB today, follow the Quick Start in
+> [README.md](../README.md) (or [AGENTS.md](../AGENTS.md) if you are an AI agent).
+
+
 This guide covers setting up the automated sync between Agent Genesis and Faulkner-DB. For individual project setup, see:
 - [Agent Genesis README](https://github.com/Platano78/agent-genesis)
 - [Faulkner-DB README](../README.md)

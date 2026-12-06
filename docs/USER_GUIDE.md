@@ -1,5 +1,10 @@
 # Faulkner DB User Guide
 
+> **Historical document.** Written for an earlier setup: ports, paths and commands here may no longer
+> match the code. To install and run Faulkner DB today, follow the Quick Start in
+> [README.md](../README.md) (or [AGENTS.md](../AGENTS.md) if you are an AI agent).
+
+
 Welcome to Faulkner DB - your temporal knowledge graph system for capturing architectural decisions, implementation patterns, and failure learnings with full context preservation.
 
 ## Table of Contents

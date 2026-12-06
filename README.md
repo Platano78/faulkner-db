@@ -1,154 +1,154 @@
 # Faulkner DB - Temporal Knowledge Graph System
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Python Version](https://img.shields.io/badge/python-3.9%20%7C%203.10%20%7C%203.11%20%7C%203.12-blue)](https://www.python.org/downloads/)
+[![Python Version](https://img.shields.io/badge/python-tested%203.12%20%7C%203.14-blue)](https://www.python.org/downloads/)
 [![Docker](https://img.shields.io/badge/docker-required-blue.svg)](https://docs.docker.com/get-docker/)
-[![npm version](https://img.shields.io/npm/v/faulkner-db-config.svg)](https://www.npmjs.com/package/faulkner-db-config)
-[![CI Status](https://github.com/platano78/faulkner-db/workflows/CI/badge.svg)](https://github.com/platano78/faulkner-db/actions)
-[![GitHub stars](https://img.shields.io/github/stars/platano78/faulkner-db.svg)](https://github.com/platano78/faulkner-db/stargazers)
 
-**Faulkner DB empowers software teams to capture, query, and analyze architectural decisions, implementation patterns, and failures as they evolve over time.** Built on FalkorDB (CPU-friendly graph database) with hybrid search capabilities, it provides unparalleled insights into your project's history, fostering better decision-making and reducing technical debt.
+**Faulkner DB gives an AI coding agent a long-term memory of architectural decisions, implementation patterns and failures.** It is an MCP server: the agent records a decision with its rationale and alternatives, and later finds it again by topic, time range or id. Storage is FalkorDB (a CPU-only graph database) with hybrid graph + vector search.
 
-## 🎯 Value Proposition
+## Who this is for
 
-- **Improved Decision Tracking** - Capture the rationale behind architectural choices and their impact over time
-- **Enhanced Collaboration** - Facilitate knowledge sharing and alignment across teams
-- **Reduced Technical Debt** - Identify and address problematic patterns early
-- **Faster Onboarding** - Accelerate learning for new team members with comprehensive project history
-- **AI-Ready Knowledge Base** - Structure knowledge for AI-powered development tools (Claude Code/Desktop)
+You use an MCP client (Claude Code, Claude Desktop, Codex or another agent that speaks MCP) and want
+it to remember *why* things were decided, across sessions and projects. You need:
+
+- Docker with Compose v2 (`docker compose`), to run the FalkorDB graph database
+- Python 3.10 or newer with `venv` (tested on 3.12 and 3.14; on Debian/Ubuntu install `python3-venv`)
+- About 1.5 GB of disk for the CPU-only Python dependencies, plus the images listed below
+
+No GPU is needed. Everything runs on your machine and every port is bound to `127.0.0.1`.
 
 ## ✨ Key Features
 
-- **Temporal Knowledge Graph** - Track changes to decisions and patterns over time
-- **Hybrid Search** - Graph traversal + vector embeddings + CrossEncoder reranking (<2s queries)
-- **Gap Detection** - NetworkX-based structural analysis to identify knowledge gaps
-- **MCP Integration** - 13 tools for seamless Claude Desktop/Code integration
-- **Docker Deployment** - One-command startup with auto-restart support
-- **CPU-Friendly** - Built on FalkorDB, no GPU required (gaming-friendly memory footprint)
-
-## 📖 Documentation
-
-- **[Integration Setup Guide](docs/INTEGRATION-SETUP.md)** - Set up Agent Genesis + Faulkner-DB sync
-- **[Contributing Guidelines](CONTRIBUTING.md)** - How to contribute
+- **Decisions, patterns, failures** - three node types linked by typed, timestamped edges
+- **Hybrid Search** - graph traversal + vector embeddings + cross-encoder reranking
+- **Exact-id lookup** - `query_decisions("D-1a2b3c4d")` returns that decision directly
+- **Supersession markers** - a replaced decision is shown as `[SUPERSEDED by D-…]`, never hidden
+- **Gap Detection** - NetworkX structural analysis (gaps, bridges, communities)
+- **MCP Integration** - 13 tools over stdio for Claude Code/Desktop and other MCP clients
 
 ## 🚀 Quick Start
 
-**Installation**: see [INSTALL.md](INSTALL.md) for setup instructions covering humans,
-agentic coders, and MCP-consumer agents.
-
-### Option 1: Automated NPM Setup (Recommended)
-
 ```bash
-# Configure Claude Desktop/Code automatically
-npx faulkner-db-config setup
+git clone https://github.com/Platano78/faulkner-db.git
+cd faulkner-db
 
-# Clone and start the stack
-git clone https://github.com/platano78/faulkner-db.git
-cd faulkner-db/docker
-docker-compose up -d
+# 1. Start FalkorDB (the graph database) in Docker
+cd docker
+test -e .env || cp .env.example .env    # never overwrites an existing config
+#    now edit docker/.env and set FALKORDB_PASSWORD to a password of your choice
+docker compose up -d falkordb
+cd ..
 
-# Restart Claude Desktop/Code
+# 2. Install the MCP server in a virtual environment (CPU-only PyTorch)
+python3 -m venv venv
+venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
+venv/bin/pip install -r requirements.txt
+
+# 3. Check it works: records one test decision and reads it back by id
+set -a; . docker/.env; set +a
+venv/bin/python scripts/smoke_test.py
 ```
 
-### Option 2: Manual Setup
+Step 3 prints:
 
-**1. Start FalkorDB Stack**
-
-```bash
-git clone https://github.com/platano78/faulkner-db.git
-cd faulkner-db/docker
-
-# Copy environment template
-cp .env.example .env
-
-# Edit .env and set POSTGRES_PASSWORD
-
-# Start services
-docker-compose up -d
+```
+tools: 13
+add_decision: status=created decision_id=D-xxxxxxxx
+query_decisions: source=id node_id=D-xxxxxxxx
+SMOKE OK
 ```
 
-**2. Configure Claude (Manual)**
+The test decision stays in your graph; its description starts with `Smoke test:`.
+If it prints `SMOKE FAIL`, see [Troubleshooting](#-troubleshooting).
 
-Add to `~/.config/Claude/claude_desktop_config.json` (Linux) or equivalent:
+What gets downloaded, and under which licence:
+
+| Download | When | Size (measured) | Licence |
+|---|---|---|---|
+| `falkordb/falkordb:6.2.1` Docker image | step 1 | 539 MB | [SSPL v1](https://github.com/FalkorDB/FalkorDB/blob/master/LICENSE.txt) (free to self-host; offering it as a service has conditions) |
+| Python packages (`requirements.txt`, CPU PyTorch) | step 2 | see [Installed size](#installed-size) | various open-source licences |
+| `sentence-transformers/all-MiniLM-L6-v2` | first text search | 87 MB | [Apache-2.0](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) |
+| `cross-encoder/ms-marco-MiniLM-L-6-v2` | first text search | 87 MB | [Apache-2.0](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-6-v2) |
+
+The two Hugging Face models are fetched automatically into `~/.cache/huggingface` the first time
+`query_decisions` runs a text (non-id) search.
+
+### Installed size
+
+Measured on a clean install: the virtual environment is about 1.3 GB with CPU-only PyTorch.
+Without the `--index-url` line pip installs the CUDA build of PyTorch, which is several GB larger.
+
+### Connect your MCP client
+
+The server speaks MCP over stdio. Use absolute paths, and the password you put in `docker/.env`.
+
+**Claude Code:**
+
+```bash
+claude mcp add faulkner-db \
+  -e FALKORDB_HOST=localhost -e FALKORDB_PORT=6380 -e FALKORDB_PASSWORD=your-password \
+  -- /absolute/path/to/faulkner-db/venv/bin/python /absolute/path/to/faulkner-db/mcp_server/server_fastmcp.py
+```
+
+**Claude Desktop and other clients** (`claude_desktop_config.json` or the client's equivalent):
 
 ```json
 {
   "mcpServers": {
     "faulkner-db": {
-      "command": "python3",
-      "args": ["-m", "mcp_server.server_fastmcp"],
+      "command": "/absolute/path/to/faulkner-db/venv/bin/python",
+      "args": ["/absolute/path/to/faulkner-db/mcp_server/server_fastmcp.py"],
       "env": {
-        "PYTHONPATH": "/path/to/faulkner-db",
         "FALKORDB_HOST": "localhost",
         "FALKORDB_PORT": "6380",
-        "FALKORDB_PASSWORD": "changeme"
+        "FALKORDB_PASSWORD": "your-password"
       }
     }
   }
 }
 ```
 
-**3. Access Services**
+Restart the client afterwards. On startup the server checks the FalkorDB connection and exits
+with a plain message (no traceback) if the password or host is wrong.
 
-- **Network Graph**: http://localhost:VISUALIZATION_PORT/static/index.html
-- **Timeline View**: http://localhost:VISUALIZATION_PORT/static/timeline.html
-- **Dashboard**: http://localhost:VISUALIZATION_PORT/static/dashboard.html
-- **API Health**: http://localhost:VISUALIZATION_PORT/health
+### Optional: the visualization web UI
 
-Set `VISUALIZATION_PORT` and `FALKORDB_REST_PORT` in `docker/.env`. See `.env.example` for defaults.
+The full stack adds a read-only graph browser and PostgreSQL:
+
+```bash
+cd docker
+#    set POSTGRES_PASSWORD in docker/.env as well
+docker compose up -d
+```
+
+Then open http://localhost:8086/static/index.html (network graph), `timeline.html`, `dashboard.html`
+and `gaps.html` under the same path. The port is `VISUALIZATION_PORT` in `docker/.env`. The
+`postgres:15-alpine` image (PostgreSQL licence) is pulled only for this step; the MCP server
+does not use PostgreSQL.
+
+## 📖 More documentation
+
+- **[INSTALL.md](INSTALL.md)** - running against FalkorDB on another host, health checks and backups
+- **[SECURITY.md](SECURITY.md)** - what is exposed and how to report a vulnerability
+- **[Contributing Guidelines](CONTRIBUTING.md)** - how to contribute
 
 ## Security Configuration
 
-### Authentication
+- **Password:** `FALKORDB_PASSWORD` in `docker/.env`. There is no default; `docker compose`
+  refuses to start FalkorDB without one. The MCP server reads the same variable.
+- **Port:** FalkorDB is published on `127.0.0.1:6380` (`FALKORDB_PORT`), not 6379, so it does not
+  clash with a local Redis. Inside the compose network it listens on 6379.
+- **Destructive commands:** `FLUSHALL` and `FLUSHDB` are renamed in the compose file so they cannot
+  be called by accident. To start over, stop the stack and delete `docker/data/falkordb`.
 
-FalkorDB now requires password authentication for all connections.
+Connect from Python:
 
-| Setting | Value |
-|---------|-------|
-| **Environment Variable** | `FALKORDB_PASSWORD` |
-| **Default (local dev)** | `changeme` |
-
-### Port Configuration
-
-The default port has been changed from 6379 to 6380 to avoid conflicts with standard Redis installations.
-
-| Setting | Value |
-|---------|-------|
-| **Environment Variable** | `FALKORDB_PORT` |
-| **Default Port** | `6380` |
-
-### Connection Examples
-
-**Python**
 ```python
 import os
 from core.graphiti_client import GraphitiClient
 
-password = os.environ.get('FALKORDB_PASSWORD')
-client = GraphitiClient(host='localhost', port=6380, password=password)
+client = GraphitiClient(host='localhost', port=6380, password=os.environ['FALKORDB_PASSWORD'])
 ```
-
-**redis-cli**
-```bash
-redis-cli -p 6380 -a $FALKORDB_PASSWORD
-```
-
-**Docker Compose Environment**
-```yaml
-environment:
-  FALKORDB_HOST: falkordb
-  FALKORDB_PORT: 6380
-  FALKORDB_PASSWORD: ${FALKORDB_PASSWORD}
-```
-
-### Destructive Commands Disabled
-
-To prevent accidental data loss, the following commands are disabled in the FalkorDB configuration:
-
-- `FLUSHALL` - Renamed to an obscure command (not directly callable)
-- `FLUSHDB` - Renamed to an obscure command (not directly callable)
-
-If you need to clear data during development, recreate the container with a fresh volume.
 
 ## 🏗️ Architecture
 
@@ -235,6 +235,29 @@ number of reranked results returned.
   "limit": 10
 }
 ```
+
+**Exact-id lookup.** A query made only of decision/pattern/failure ids (`D-`, `P-` or `F-`
+followed by 8 hex digits, separated by spaces or commas) returns those nodes directly, in the
+order given, with `"source": "id"` and `"score": 1.0`. An id that does not exist falls through
+to the normal search.
+
+```json
+{ "query": "D-1a2b3c4d, D-5e6f7a8b" }
+```
+
+**Superseded decisions.** A decision that has been replaced keeps appearing in results, with
+`metadata.superseded_by` set to the newer decision's id and its content prefixed with
+`[SUPERSEDED by D-…]`. Mark a pair with `scripts/mark_superseded.py` (dry run by default):
+
+```bash
+set -a; . docker/.env; set +a
+venv/bin/python scripts/mark_superseded.py --pair D-0a0a0a0a D-1b1b1b1b          # shows what it would do
+venv/bin/python scripts/mark_superseded.py --pair D-0a0a0a0a D-1b1b1b1b --apply  # writes
+venv/bin/python scripts/mark_superseded.py --file pairs.txt --apply             # one "OLD NEW [note]" per line
+```
+
+Both ids must exist. It never overwrites a different `superseded_by` that is already set, and
+re-running it is a no-op.
 
 ### 3. add_pattern
 Store successful implementation pattern.
@@ -360,7 +383,7 @@ Override the path via `FAULKNER_REJECTION_LOG`.
 `scripts/health_check.py` is a read-only diagnostic over the live graph:
 
 ```bash
-FALKORDB_HOST=192.168.1.79 FALKORDB_PORT=6380 FALKORDB_PASSWORD=... \
+FALKORDB_HOST=localhost FALKORDB_PORT=6380 FALKORDB_PASSWORD=... \
   python scripts/health_check.py            # human-readable
   python scripts/health_check.py --json     # machine-readable
   python scripts/health_check.py --strict   # exit 1 on any warning
@@ -376,7 +399,7 @@ patterns flagged HUMAN-CURATED vs TELEMETRY.
 ```bash
 mkdir -p ~/.config/faulkner-health
 cat > ~/.config/faulkner-health/env <<'EOF'
-FALKORDB_HOST=192.168.1.79
+FALKORDB_HOST=localhost
 FALKORDB_PORT=6380
 FALKORDB_PASSWORD=YOUR_PASSWORD
 EOF
@@ -398,6 +421,9 @@ Runs every 6 hours; output in `journalctl --user -u faulkner-health-graph`.
 | `scripts/purge_migrated_nodes.py` | Manifest-driven delete (paired with the migration). |
 | `scripts/purge_auto_ingest.py` | Criteria-driven delete of Agent Genesis–ingested nodes. |
 | `scripts/regenerate_semantic_edges.py` | Re-run sentence-transformers + FAISS at the env-tunable threshold. |
+| `scripts/smoke_test.py` | End-to-end install check over MCP: records one test decision and reads it back. |
+| `scripts/mark_superseded.py` | Set `superseded_by` on decision pairs (`--pair OLD NEW`, `--file`); dry run unless `--apply`. |
+| `scripts/repair_malformed_decisions.py` | Repair decisions whose rationale swallowed tool-call markup (`</rationale><parameter …>`); dry run unless `--apply`. |
 
 All destructive scripts default to `--dry-run`, take a server-side BGSAVE
 plus a paginated local JSON dump before any mutation, and emit a
@@ -408,11 +434,11 @@ JSON manifest under `logs/` for traceability.
 | Component | Technology |
 |-----------|------------|
 | **Graph Database** | FalkorDB (CPU-only) |
-| **Metadata Store** | PostgreSQL |
+| **Metadata Store** | PostgreSQL (visualization stack only; unused by the MCP server) |
 | **Embeddings** | sentence-transformers (all-MiniLM-L6-v2) |
 | **Reranking** | cross-encoder/ms-marco-MiniLM-L-6-v2 |
 | **Graph Analysis** | NetworkX |
-| **MCP Server** | Python 3.9+ (FastMCP) |
+| **MCP Server** | Python 3.10+ (FastMCP; tested on 3.12 and 3.14) |
 | **Deployment** | Docker Compose |
 
 ## ⚡ Performance
@@ -427,63 +453,31 @@ JSON manifest under `logs/` for traceability.
 
 ### Environment Variables
 
-Create `docker/.env` from `.env.example`:
-
-```bash
-# FalkorDB Configuration
-FALKORDB_HOST=falkordb
-FALKORDB_PORT=6380
-FALKORDB_PASSWORD=changeme
-FALKORDB_MEMORY_LIMIT=2gb
-FALKORDB_REST_PORT=8082
-
-# PostgreSQL Configuration
-POSTGRES_HOST=postgres
-POSTGRES_PORT=5432
-POSTGRES_USER=graphiti
-POSTGRES_PASSWORD=YOUR_SECURE_PASSWORD
-POSTGRES_DB=graphiti
-
-# Visualization
-VISUALIZATION_PORT=8086
-```
-
-**Note**: The `FALKORDB_PASSWORD` is required for authentication. Change the default password in production environments.
-
-### MCP Server Configuration
-
-The MCP server automatically connects to FalkorDB and PostgreSQL using environment variables. No additional configuration needed.
+The stack reads `docker/.env` (copied from [`docker/.env.example`](docker/.env.example), which
+documents every value). The MCP server and the scripts read `FALKORDB_HOST` (default
+`localhost`), `FALKORDB_PORT` (default `6380`) and `FALKORDB_PASSWORD` from their environment;
+when none of them is set they fall back to `config/graphiti_config.yaml`.
 
 ## 🐛 Troubleshooting
 
-### Docker containers not starting
-```bash
-# Check container status
-docker-compose ps
+Run `venv/bin/python mcp_server/server_fastmcp.py` from the repository root to see the
+server's own startup message. The ones you can meet:
 
-# View logs
-docker-compose logs -f
+| Message | Cause | Fix |
+|---|---|---|
+| `FAULKNER-DB CONNECTION FAILED` / `Could not connect to FalkorDB at localhost:6380` | FalkorDB is not running, or it is published on another port | `cd docker && docker compose ps`; start it with `docker compose up -d falkordb`; check `FALKORDB_PORT` |
+| `FAULKNER-DB AUTHENTICATION FAILED` / `rejected the password` | `FALKORDB_PASSWORD` differs from the one in `docker/.env` | export the same password, or `set -a; . docker/.env; set +a` |
+| `required variable FALKORDB_PASSWORD is missing a value` (from `docker compose`) | `FALKORDB_PASSWORD` is empty in `docker/.env` | set it, then run `docker compose up -d falkordb` again |
+| `SMOKE FAIL: fastmcp is not installed` | the venv was not used, or step 2 did not finish | `venv/bin/pip install -r requirements.txt` |
+| `error: externally-managed-environment` (from pip) | a system-wide `pip install` on a PEP 668 distro | use the venv commands above |
+| `ensurepip is not available` (from `python3 -m venv`) | Debian/Ubuntu without `python3-venv` | `sudo apt install python3-venv` |
 
-# Restart services
-docker-compose restart
-```
+If the MCP client does not list the server, check that its config uses absolute paths to
+`venv/bin/python` and `mcp_server/server_fastmcp.py`, and restart the client.
 
-### FalkorDB connection errors
-- Verify FalkorDB is running: `docker-compose ps`
-- Check port 6380 is not in use: `lsof -i :6380`
-- Verify password is set: `echo $FALKORDB_PASSWORD`
-- Review FalkorDB logs: `docker-compose logs falkordb`
-
-### MCP server not detected in Claude
-1. Verify configuration path matches your OS (see npm package docs)
-2. Restart Claude Desktop/Code after config changes
-3. Check Python path in MCP config is correct
-4. Ensure Docker stack is running
-
-### Data persistence issues
-- Verify `docker/data/` directory has correct permissions
-- Check `FALKORDB_PERSISTENCE=true` in `.env`
-- Backup data: `docker-compose exec falkordb redis-cli -a $FALKORDB_PASSWORD BGSAVE`
+FalkorDB data lives in `docker/data/falkordb` (a bind mount). Back it up with
+`docker compose exec falkordb redis-cli -a "$FALKORDB_PASSWORD" --no-auth-warning BGSAVE`
+and copy the `.rdb` file from that folder.
 
 ## 🤝 Contributing
 
@@ -498,18 +492,14 @@ We welcome contributions! Please follow these guidelines:
 ### Development Setup
 
 ```bash
-# Clone repository
-git clone https://github.com/platano78/faulkner-db.git
+git clone https://github.com/Platano78/faulkner-db.git
 cd faulkner-db
+python3 -m venv venv
+venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
+venv/bin/pip install -r requirements.txt
 
-# Install dependencies
-pip install -r requirements.txt
-
-# Run tests
-pytest tests/ -v
-
-# Run with coverage
-pytest tests/ --cov=core --cov=mcp_server
+# Unit tests: no FalkorDB and no model downloads needed
+venv/bin/python -m pytest tests/ -q
 ```
 
 See `CONTRIBUTING.md` for detailed guidelines.

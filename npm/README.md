@@ -1,5 +1,10 @@
 # faulkner-db-config
 
+> **Historical document.** Written for an earlier setup: ports, paths and commands here may no longer
+> match the code. To install and run Faulkner DB today, follow the Quick Start in
+> [README.md](../README.md) (or [AGENTS.md](../AGENTS.md) if you are an AI agent).
+
+
 > Configure Claude Desktop/Code to use Faulkner DB MCP server
 
 This CLI tool automatically configures your Claude installation to use Faulkner DB for temporal knowledge graph management and architectural decision tracking.

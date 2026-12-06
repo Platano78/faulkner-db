@@ -78,6 +78,22 @@ Tool: add_decision(description="...", rationale="...", alternatives=[...])
 3. **Review Gap Analysis** - Monthly check for isolated clusters
 4. **Update Stale Information** - Archive outdated decisions
 
+### When a Decision Is Replaced
+Record the new decision, then mark the old one as superseded instead of deleting it. Both stay
+searchable; the old one is returned with `[SUPERSEDED by D-…]` in front of its content and
+`metadata.superseded_by` set, so an agent reading it knows to follow the newer one.
+
+```bash
+set -a; . docker/.env; set +a
+venv/bin/python scripts/mark_superseded.py --pair D-0a0a0a0a D-1b1b1b1b          # dry run
+venv/bin/python scripts/mark_superseded.py --pair D-0a0a0a0a D-1b1b1b1b --apply
+```
+
+A file with one `OLD NEW [note]` pair per line works too (`--file pairs.txt`). Both ids must
+exist; a decision already marked as superseded by a different id is never overwritten.
+
+To look up a decision by id, pass only the id: `query_decisions(query="D-1b1b1b1b")`.
+
 ## Maintenance Schedule
 
 ### Daily (Automated)
@@ -92,7 +108,7 @@ Tool: add_decision(description="...", rationale="...", alternatives=[...])
 ### Monthly (Manual)
 - Run full gap analysis
 - Review bridge concepts (architectural cornerstones)
-- Archive deprecated decisions
+- Mark replaced decisions as superseded (`scripts/mark_superseded.py`)
 - Export backup of knowledge graph
 
 ## Troubleshooting

@@ -1,5 +1,10 @@
 # Faulkner-DB Query Guide
 
+> **Historical document.** Written for an earlier setup: ports, paths and commands here may no longer
+> match the code. To install and run Faulkner DB today, follow the Quick Start in
+> [README.md](../README.md) (or [AGENTS.md](../AGENTS.md) if you are an AI agent).
+
+
 A practical guide to querying your knowledge graph for decisions, patterns, and failures.
 
 ---

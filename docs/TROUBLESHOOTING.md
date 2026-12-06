@@ -1,5 +1,10 @@
 # Faulkner DB Troubleshooting Guide
 
+> **Historical document.** Written for an earlier setup: ports, paths and commands here may no longer
+> match the code. To install and run Faulkner DB today, follow the Quick Start in
+> [README.md](../README.md) (or [AGENTS.md](../AGENTS.md) if you are an AI agent).
+
+
 Quick solutions for common issues. Each section includes symptoms, diagnosis steps, solutions, and prevention measures.
 
 ## Table of Contents

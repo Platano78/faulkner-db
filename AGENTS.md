@@ -1,43 +1,150 @@
-# Faulkner DB — AGENTS.md (router / the map)
+# Faulkner DB — guide for AI agents
 
-You are the generic agent. Reading this makes you the **Faulkner DB** agent.
-On entry: read this map → route to the area for the task → load ONLY that area's Inputs.
+Faulkner DB is an MCP server that gives an agent a long-term memory of architectural
+**decisions**, **patterns** and **failures**, stored in a FalkorDB graph and found again by
+topic, time range or exact id. You are probably here because your user asked you to set it
+up, use it, or change it. Everything you need is in this file and `README.md`; you should
+not need to read source code to install or use it.
 
-## What this is
-A temporal knowledge-graph "architectural memory" system exposed as an MCP server: stores
-**Decisions / Patterns / Failures** in a graph, does hybrid (graph + vector) search, and runs
-NetworkX structural analysis (gaps, bridges, communities). Python 3.9–3.12, runs as Docker
-containers (FalkorDB + Postgres + ChromaDB) on host `ai-utility`. **The live server is
-`mcp_server/server_fastmcp.py`** (FastMCP, registers all 13 tools). A legacy stdio path
-(`mcp_server/server.py` + `mcp_server/mcp_tools.py`, 7-tool subset) coexists — not the live path.
+## 1. Agree the path with your user first
 
-## Areas (route by task — load Inputs, skip the rest)
+Ask which of these they want before running anything:
 
-| If the task is about… | Read (Inputs) | Skip |
+1. **Set it up on this machine** (Docker runs FalkorDB, Python runs the MCP server). The default.
+2. **Use a FalkorDB they already run elsewhere.** Ask them for its host, port and password;
+   skip the Docker step and use those values instead of `docker/.env`.
+3. **Change the code.** Use the code map in section 8.
+
+## 2. Ask before downloading
+
+Tell the user what will be downloaded and get a yes first:
+
+| Download | Size | Licence |
 |---|---|---|
-| **MCP tools / server behaviour** (add_decision, query_decisions, add_pattern, add_failure, find_related, detect_gaps, get_timeline, find_knowledge_gaps, find_influential_patterns, find_knowledge_communities, find_bridge_patterns, get_graph_summary, query_patterns_semantic) | `mcp_server/server_fastmcp.py` (live; thin tool wrappers that delegate to →) `mcp_server/mcp_tools.py` (shared tool impls + input validation), `common/schemas.py` (input models: DecisionInput/PatternInput/FailureInput), `core/knowledge_types.py` (storage models Decision/Pattern/Failure — also validate on construct), `mcp_server/utils.py` | legacy `mcp_server/server.py` (stdio entrypoint), **unused dup** `mcp_server/schemas.py`, root archival `*.md` |
-| **Legacy stdio entrypoint** (only when explicitly asked) | `mcp_server/server.py`, `mcp_server/mcp_tools.py` (TOOL_REGISTRY) | the FastMCP server |
-| **Graph store / client + data models** (FalkorDB adapter) | `core/graphiti_client.py` (FalkorDBAdapter, GraphitiClient, MetricsCollector), `core/knowledge_types.py` (Decision/Pattern/Failure), `core/config_loader.py` | `data/` contents |
-| **Hybrid search** (graph+vector fusion, reranking) | `core/hybrid_search.py` (reciprocal_rank_fusion, crossencoder_reranker, query_decomposer, extract_temporal) | `data/embeddings/`, `data/chroma/` contents |
-| **Structural graph analysis** (gaps/bridges/communities/influence) | `core/gap_detector.py` (GapDetector, GapType, Severity, GapReport), `mcp_server/networkx_analyzer.py` | search/storage dirs |
-| **Ingestion / bulk import** (agent-genesis, chromadb extraction) | `ingestion/` (`agent_genesis_*.py`, chromadb extractor scripts), `mcp_server/ingestion_guards.py` | `ingestion/*.log`, `ingestion/*_checkpoint.json` |
-| **Deploy / Docker / infra** | `docker/docker-compose.yml`, `docker/Dockerfile`, `docker/redis.conf`, `config/graphiti_config.yaml`, `config/mcp_config.json` | `docker/data/`, `docker/backups/`, source dirs |
-| **Ops / health / migrations / sync** | `scripts/` (`health_check.py`, `backup-faulkner.sh`, `migrate_*.py`, `faulkner-health-graph.{service,timer}`) | `logs/` |
-| **Tests** | `tests/`, `comprehensive_mcp_test.py` (root) | source dirs unless tracing a failure |
+| `falkordb/falkordb:6.2.1` Docker image | 539 MB | SSPL v1 (self-hosting is free; offering it as a service has conditions) |
+| Python packages with CPU-only PyTorch | about 1.3 GB installed | open-source licences |
+| Two Hugging Face models, fetched on the first text search | 87 MB each | Apache-2.0 |
 
-## Verbs
-- `pickup`  → read `_pickup-handoff.md` §pickup, then route to the named area.
-- `handoff` → read `_pickup-handoff.md` §handoff.
+Requirements: Docker with `docker compose` (v2), Python 3.10 or newer with `venv`
+(tested on 3.12 and 3.14). No GPU.
 
-## Naming conventions (locate files, don't grep blindly)
-- Root `*.md` (README, CHANGELOG, CONTRIBUTING, QUICKSTART, USAGE_GUIDE, FAULKNER-DB-CHEATSHEET, GITHUB_CLEANUP_HANDOFF — ~59KB/8 files) = **archival, skip by default**.
-- `docs/` (QUERY_GUIDE, TROUBLESHOOTING, TECH_STACK, ROADMAP, …) = extended guides; read only when explicitly needed.
-- `logs/`, `*.log`, `ingestion/*_checkpoint.json` = runtime logs/checkpoints; never read to understand code.
-- `data/` (`knowledge.db`, `scanner_tracking.db`, `chroma/`, `embeddings/`), `dev_context_storage/*.db`, `docker/data/`, `docker/backups/`, `backups/` = **runtime graph/vector stores — DATA not code. Never read to understand the system, never delete.**
-- `*.backup.<ts>` (e.g. `visualization/api_routes.py.backup.*`), `*:Zone.Identifier`, `__pycache__/`, `venv/` = stale/generated; ignore.
+## 3. Install (path 1)
 
-## Fallback law
-Task not on this map → ask which area, or stay here. **Never bulk-read the root archival docs or
-wander the `data/` / `logs/` / `ingestion/` runtime trees.** Edits under `mcp_server/**` or
-`core/**` require restarting the faulkner-db container/gateway to take effect. Wrong project →
-return to `../AGENTS.md` (workspace root).
+Run from the directory where the user wants the clone:
+
+```bash
+git clone https://github.com/Platano78/faulkner-db.git
+cd faulkner-db/docker
+test -e .env || cp .env.example .env
+```
+
+Set `FALKORDB_PASSWORD` in `docker/.env`. Ask the user for a password, or generate one and tell
+them where it is stored:
+
+```bash
+sed -i "s/^FALKORDB_PASSWORD=$/FALKORDB_PASSWORD=$(openssl rand -hex 16)/" .env
+docker compose up -d falkordb
+cd ..
+python3 -m venv venv
+venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
+venv/bin/pip install -r requirements.txt
+```
+
+Use `venv/bin/python` for every later command, never the system `python3`.
+
+## 4. Verify
+
+```bash
+set -a; . docker/.env; set +a
+venv/bin/python scripts/smoke_test.py; echo "exit=$?"
+```
+
+Success is exactly this shape, then `exit=0`:
+
+```
+tools: 13
+add_decision: status=created decision_id=D-xxxxxxxx
+query_decisions: source=id node_id=D-xxxxxxxx
+SMOKE OK
+```
+
+`node_id` must equal `decision_id`. Any `SMOKE FAIL: …` line means it did not work: see section 7.
+The smoke test leaves one decision whose description starts with `Smoke test:`; tell the user.
+
+## 5. Connect the MCP client and record something
+
+Register the server with absolute paths and the password from `docker/.env`. For Claude Code:
+
+```bash
+claude mcp add faulkner-db \
+  -e FALKORDB_HOST=localhost -e FALKORDB_PORT=6380 -e FALKORDB_PASSWORD=<password from docker/.env> \
+  -- "$PWD/venv/bin/python" "$PWD/mcp_server/server_fastmcp.py"
+```
+
+Other clients take the same command, args and env as JSON (see README, "Connect your MCP client").
+The client must be restarted before the tools appear.
+
+Then use the tools:
+
+- `add_decision` with `description` (10-2000 characters), `rationale` (20-5000 characters),
+  optional `alternatives` and `related_to` (lists of strings). Returns
+  `{"decision_id": "D-xxxxxxxx", "status": "created"}`. Longer text is clamped, not rejected,
+  and a `warning` field says so.
+- `query_decisions` with `{"query": "D-xxxxxxxx"}` returns that decision (`"source": "id"`,
+  `metadata.node_id`). A text query (`{"query": "database choice"}`) runs the hybrid search; the
+  first one downloads the two models from section 2.
+
+If the user asks where their data is: in the FalkorDB graph, persisted on disk in
+`docker/data/falkordb`. There is no separate output file.
+
+Without an MCP client you can record one directly:
+
+```bash
+set -a; . docker/.env; set +a
+venv/bin/python -c "import asyncio; from mcp_server import mcp_tools as t; print(asyncio.run(t.add_decision('Use FalkorDB for the knowledge graph', 'CPU-only, Redis protocol, runs in one container', ['Neo4j'], [], source='manual')))"
+```
+
+## 6. Rules
+
+- Keep every port bound to `127.0.0.1` (the compose file already does). Do not change it to
+  `0.0.0.0`: FalkorDB has one shared password and no TLS.
+- Never commit `docker/.env`, and do not paste the password into shared logs or issues.
+- Ask before any download (section 2).
+- Do not delete `docker/data/`: it is the user's graph.
+- Scripts that write to the graph (`scripts/mark_superseded.py`, `scripts/repair_malformed_decisions.py`,
+  `scripts/purge_*.py`) are dry runs unless given `--apply`. Show the user the dry run first.
+- Run the tests only when the user asks or after you changed code:
+  `venv/bin/python -m pytest tests/ -q` (no FalkorDB needed).
+
+## 7. Troubleshooting
+
+`venv/bin/python mcp_server/server_fastmcp.py` (from the repo root, with the env loaded) prints
+the server's startup message.
+
+| You see | Cause | Do this |
+|---|---|---|
+| `FAULKNER-DB CONNECTION FAILED` | FalkorDB is not running or is on another port | `cd docker && docker compose ps`, then `docker compose up -d falkordb`; check `FALKORDB_PORT` |
+| `FAULKNER-DB AUTHENTICATION FAILED` | the password differs from `docker/.env` | load it with `set -a; . docker/.env; set +a` |
+| `required variable FALKORDB_PASSWORD is missing a value` | `FALKORDB_PASSWORD` is empty in `docker/.env` | set it (section 3), then `docker compose up -d falkordb` |
+| `SMOKE FAIL: fastmcp is not installed` | the venv was skipped or the install stopped | `venv/bin/pip install -r requirements.txt` |
+| `error: externally-managed-environment` | system `pip install` on a PEP 668 distro | use the venv commands in section 3 |
+| `ensurepip is not available` | Debian/Ubuntu without `python3-venv` | ask the user to run `sudo apt install python3-venv` |
+| `SMOKE FAIL: expected 13 tools` | the server started but registered a different tool set | report it to the user with the printed list |
+
+## 8. Code map (path 3)
+
+| Task | Read |
+|---|---|
+| MCP tools and their behaviour | `mcp_server/server_fastmcp.py` (the server: thin wrappers) → `mcp_server/mcp_tools.py` (implementations, id lookup, supersession, markup guard), `common/schemas.py` (input limits), `core/knowledge_types.py` (stored models) |
+| Write guards (blocklist, `source`) | `mcp_server/ingestion_guards.py` |
+| Graph client | `core/graphiti_client.py`, `core/config_loader.py` |
+| Hybrid search | `core/hybrid_search.py` |
+| Gap / bridge / community analysis | `core/gap_detector.py`, `mcp_server/networkx_analyzer.py` |
+| Deploy | `docker/docker-compose.yml`, `docker/.env.example` |
+| Maintenance scripts | `scripts/` (see the table in README) |
+| Tests | `tests/` |
+
+`mcp_server/server.py` is an older stdio entry point with 7 tools; use `server_fastmcp.py`.
+`ingestion/` holds bulk-import scripts written for one specific setup; they are not needed to
+run the server. A change under `mcp_server/` or `core/` takes effect when the MCP client
+restarts the server.

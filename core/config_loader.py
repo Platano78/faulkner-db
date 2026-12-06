@@ -82,15 +82,15 @@ def validate_connection(config: FalkorDBConfig) -> None:
             f"\n"
             f"  FAULKNER-DB AUTHENTICATION FAILED\n"
             f"\n"
-            f"  FalkorDB at {config.host}:{config.port} requires a password.\n"
+            f"  FalkorDB at {config.host}:{config.port} rejected the password.\n"
             f"  Password provided: {'YES' if config.password else 'NO'}\n"
             f"\n"
             f"  Fix by setting the password in ONE of:\n"
             f"  1. Environment variable: export FALKORDB_PASSWORD='...'\n"
             f"  2. Config file: {_CONFIG_FILE}\n"
             f"     Set falkordb.password to the correct value\n"
-            f"  3. MCP config: ~/.claude/mcp_servers.json\n"
-            f"     Add FALKORDB_PASSWORD to faulkner-db env section\n"
+            f"  3. Your MCP client's config for faulkner-db:\n"
+            f"     add FALKORDB_PASSWORD to its env section\n"
         ) from e
 
     except redis.ConnectionError as e:
@@ -102,6 +102,6 @@ def validate_connection(config: FalkorDBConfig) -> None:
             f"\n"
             f"  Ensure the container is running:\n"
             f"    docker ps | grep faulkner-db-falkordb\n"
-            f"  If not running:\n"
-            f"    cd /home/platano/project/faulkner-db/docker && docker-compose up -d falkordb\n"
+            f"  If not running, from the repository root:\n"
+            f"    cd docker && docker compose up -d falkordb\n"
         ) from e

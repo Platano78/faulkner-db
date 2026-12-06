@@ -1,149 +1,71 @@
 # Installation
 
-Faulkner DB is a temporal knowledge-graph MCP server (FalkorDB + PostgreSQL, Docker
-Compose). Pick the section for your situation.
+The normal install (FalkorDB in Docker on this machine, the MCP server in a Python venv) is the
+**Quick Start in [README.md](README.md)**. AI agents should follow [AGENTS.md](AGENTS.md). This
+file covers the other cases.
 
-## For humans
+## FalkorDB on another host
 
-**Prerequisites**: Python 3.9–3.12, Docker + Docker Compose, `ssh` (if pointing at a
-remote host instead of self-hosting).
-
-**1. Clone and install Python deps**
-
-```bash
-git clone https://github.com/platano78/faulkner-db.git
-cd faulkner-db
-python3 -m venv venv
-venv/bin/pip install -r requirements.txt
-```
-
-**2. Start the stack**
-
-Self-hosted (Docker on this machine):
+The MCP server only needs to reach FalkorDB. If it runs on another machine, skip
+`docker compose up` here, install the Python side as in the README, and set the connection in
+the environment of whatever starts the server (your MCP client's `env` block, or your shell):
 
 ```bash
-cd docker
-cp .env.example .env
-# edit .env, set POSTGRES_PASSWORD and FALKORDB_PASSWORD
-docker-compose up -d
+export FALKORDB_HOST=db-host.example FALKORDB_PORT=6380 FALKORDB_PASSWORD=...
+venv/bin/python scripts/smoke_test.py
 ```
 
-Or point at an existing remote host running the stack already — skip `docker-compose up`
-and set `FALKORDB_HOST` / `FALKORDB_PORT` / `FALKORDB_PASSWORD` to that host's values
-wherever the MCP server or scripts run.
+The compose file publishes FalkorDB on `127.0.0.1` only. To reach it from another machine,
+use an SSH tunnel (`ssh -N -L 6380:127.0.0.1:6380 db-host.example`, then
+`FALKORDB_HOST=localhost`) rather than publishing the port on the network: FalkorDB has one
+shared password and no TLS.
 
-**3. Create the health/backup credentials file**
+## Health checks and backups (optional)
 
-Scripts under `scripts/` (health checks, backups) read credentials from a file outside
-the repo so they don't depend on `docker/.env` or docker-compose internal hostnames:
+`scripts/health_check.py` is a read-only report on the graph (node and edge counts, degree
+outliers):
+
+```bash
+set -a; . docker/.env; set +a
+venv/bin/python scripts/health_check.py            # human-readable
+venv/bin/python scripts/health_check.py --json     # machine-readable
+```
+
+The scheduled scripts read their credentials from a file outside the repository, so they do
+not depend on `docker/.env`:
 
 ```bash
 mkdir -p ~/.config/faulkner-health
 cat > ~/.config/faulkner-health/env <<'EOF'
-FALKORDB_HOST=192.168.1.79
+FALKORDB_HOST=localhost
 FALKORDB_PORT=6380
 FALKORDB_PASSWORD=YOUR_PASSWORD_HERE
 EOF
 chmod 600 ~/.config/faulkner-health/env
 ```
 
-cron runs without an interactive `ssh-agent`, so the scripts authenticate to the DB
-host with a dedicated passwordless deploy key instead of your regular identity:
+- `scripts/run-health-check.sh` runs `health_check.py` with that file. The systemd user units
+  `scripts/faulkner-health-graph.{service,timer}` run it every 6 hours; they assume the clone is
+  at `~/project/faulkner-db`, so edit `WorkingDirectory` and `ExecStart` if yours is elsewhere,
+  then:
 
-```bash
-ssh-keygen -t ed25519 -N "" -f ~/.config/faulkner-health/ssh_key
-ssh-copy-id -i ~/.config/faulkner-health/ssh_key.pub <DB_HOST>
-```
+  ```bash
+  mkdir -p ~/.config/systemd/user
+  cp scripts/faulkner-health-graph.{service,timer} ~/.config/systemd/user/
+  systemctl --user daemon-reload
+  systemctl --user enable --now faulkner-health-graph.timer
+  ```
 
-`FAULKNER_SSH_KEY` overrides the default key path (`~/.config/faulkner-health/ssh_key`)
-if you need a non-default location.
+- `scripts/backup-faulkner.sh` and `scripts/health-check-faulkner.sh` are written for a stack
+  on **another** host: they reach it over ssh (`FALKORDB_HOST` from the file above) and run
+  `docker` there. They use a dedicated key without a passphrase, because cron has no ssh-agent:
 
-**4. Schedule health checks and backups**
+  ```bash
+  ssh-keygen -t ed25519 -N "" -f ~/.config/faulkner-health/ssh_key
+  ssh-copy-id -i ~/.config/faulkner-health/ssh_key.pub db-host.example
+  ```
 
-Cron (add via `crontab -e`):
-
-```
-0 3 * * * /path/to/faulkner-db/scripts/backup-faulkner.sh
-*/5 * * * * /path/to/faulkner-db/scripts/health-check-faulkner.sh
-```
-
-Or the systemd user timer for the graph health check (runs every 6 hours):
-
-```bash
-cp scripts/faulkner-health-graph.{service,timer} ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now faulkner-health-graph.timer
-```
-
-**5. Verify**
-
-```bash
-scripts/health-check-faulkner.sh; echo "exit=$?"   # expect exit=0
-tail -3 /tmp/faulkner-health.log                    # expect an OK line
-venv/bin/python scripts/health_check.py             # human-readable graph report
-```
-
-## For agentic coders (Claude Code, Codex, etc.)
-
-`AGENTS.md` in this repo is the canonical router — **read it first**, before touching
-any file. It maps tasks to the exact files to load and tells you what to skip.
-
-Deterministic install:
-
-```bash
-git clone https://github.com/platano78/faulkner-db.git && cd faulkner-db
-python3 -m venv venv && venv/bin/pip install -r requirements.txt
-```
-
-Machine-checkable verification gates:
-
-```bash
-venv/bin/python3 --version                          # expect 3.9–3.12
-bash -n scripts/backup-faulkner.sh                   # expect no output, exit 0
-bash -n scripts/health-check-faulkner.sh             # expect no output, exit 0
-```
-
-MCP registration (pointing at the live gateway on `ai-utility`):
-
-```json
-{
-  "mcpServers": {
-    "faulkner-db": {
-      "url": "http://192.168.1.79:8070/mcp"
-    }
-  }
-}
-```
-
-A self-hosted deployment substitutes its own host in place of `192.168.1.79:8070`.
-
-Warnings:
-- `docker/.env` and anything under `data/` (`knowledge.db`, `scanner_tracking.db`,
-  `chroma/`, `embeddings/`) are runtime data, not code — never read them to understand
-  the system, never delete them.
-- Edits under `mcp_server/**` or `core/**` require a container/gateway restart on the
-  host running the stack to take effect.
-
-## For MCP-consumer agents (e.g. Hermes)
-
-There is nothing to install — connect to the running gateway:
-
-```
-http://192.168.1.79:8070/mcp
-```
-
-The gateway exposes 13 tools, grouped by purpose (see `mcp_server/server_fastmcp.py`
-for the authoritative list):
-
-- **Write**: `add_decision`, `add_decision_json`, `add_pattern`, `add_failure`
-- **Query**: `query_decisions`, `query_patterns_semantic`, `find_related`, `get_timeline`
-- **Structural analysis**: `detect_gaps`, `find_influential_patterns`,
-  `find_knowledge_communities`, `find_bridge_patterns`, `get_graph_summary`
-
-Usage contract:
-- Prefer `add_decision_json` over `add_decision` for long or multiline content — some
-  harnesses' tool-call parsers drop the second parameter on long/multiline values.
-- `query_decisions` is the curated high-signal lane; `query_patterns_semantic` is noisy
-  pending a prune.
-- `description` clamps at 2000 chars and `rationale` at 5000 chars; overflow is never
-  rejected, it's preserved to `data/overflow_capture.jsonl` (clamp-and-preserve).
+  `FAULKNER_SSH_KEY` overrides the key path and `FAULKNER_BACKUP_DIR` the backup folder
+  (default `backups/` in the clone). The backup triggers `BGSAVE`, copies the `.rdb` file and
+  checks it before keeping it. For a stack on this machine, the README's Troubleshooting section
+  shows a one-line local backup instead.

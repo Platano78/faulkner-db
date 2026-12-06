@@ -4,8 +4,13 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-sys.modules.setdefault("sentence_transformers", MagicMock())
-sys.modules.setdefault("faiss", MagicMock())
+# Stub the heavy ML imports only when they are not installed: an unconditional stub
+# would shadow the real package for every test module collected after this one.
+for _mod in ("sentence_transformers", "faiss"):
+    try:
+        __import__(_mod)
+    except ImportError:
+        sys.modules[_mod] = MagicMock()
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from ingestion.relationship_extractor import RelationshipExtractor  # noqa: E402
