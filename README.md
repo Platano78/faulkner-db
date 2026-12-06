@@ -58,7 +58,12 @@ query_decisions: source=id node_id=D-xxxxxxxx
 SMOKE OK
 ```
 
-The test decision stays in your graph; its description starts with `Smoke test:`.
+The test decision stays in your graph; its description starts with `Smoke test:`. To look a
+decision up by id from the shell:
+
+```bash
+venv/bin/python -c "import asyncio, sys; from mcp_server import mcp_tools as t; r = asyncio.run(t.query_decisions(sys.argv[1])); print(r[0]['metadata'] if r and r[0]['source'] == 'id' else 'not found')" D-xxxxxxxx 2>/dev/null
+```
 If it prints `SMOKE FAIL`, see [Troubleshooting](#-troubleshooting).
 
 What gets downloaded, and under which licence:

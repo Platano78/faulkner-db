@@ -12,10 +12,17 @@ Use path 1 when the user asks you to install it on their machine. Ask which path
 only when the request leaves the database location or a code change unclear:
 
 1. **Set it up on this machine** (Docker runs FalkorDB, Python runs the MCP server). The default.
-2. **Use a FalkorDB they already run elsewhere.** Ask them for its host and port only. Ask them
-   to put the password into `docker/.env` themselves (`FALKORDB_PASSWORD=...`, created with
-   `cp docker/.env.example docker/.env` if missing) rather than pasting it into the chat. Skip
-   the Docker step; export `FALKORDB_HOST`/`FALKORDB_PORT` with their values after loading the file.
+2. **Use a FalkorDB that is already running** (on this machine or another). Ask for its host and
+   port only. The password should not go through the chat: ask the user to put it in a file, or
+   use the file they name. Skip the Docker step in section 3, do the rest, and set the connection
+   in every shell where you run the server or a script:
+
+   ```bash
+   export FALKORDB_HOST=<host> FALKORDB_PORT=<port>
+   export FALKORDB_PASSWORD="$(cat <file holding the password>)"
+   ```
+
+   Use these exports wherever the steps below say `set -a; . docker/.env; set +a`.
 3. **Change the code.** Use the code map in section 8.
 
 ## 2. Ask before downloading
@@ -31,6 +38,10 @@ Tell the user what will be downloaded and get a yes first:
 
 Requirements: Docker with `docker compose` (v2), Python 3.10 or newer with `venv`
 (tested on 3.12 and 3.14). No GPU.
+
+If you cannot ask (for example a one-shot, non-interactive run), stop before the first
+download, tell the user what it is and how big, and wait for their answer. Do not work around
+the download by copying packages from other folders or environments you find on the machine.
 
 ## 3. Install (path 1)
 
@@ -102,8 +113,19 @@ Then use the tools:
   the first one downloads the cross-encoder from section 2. `timeframe` does not filter by
   date; use `get_timeline` for that.
 
-If the user asks where their data is: in the FalkorDB graph, persisted on disk in
-`docker/data/falkordb`. There is no separate output file.
+To show the user a saved decision (or check one yourself) without an MCP client, pass its id:
+
+```bash
+venv/bin/python -c "import asyncio, sys; from mcp_server import mcp_tools as t; r = asyncio.run(t.query_decisions(sys.argv[1])); print(r[0]['metadata'] if r and r[0]['source'] == 'id' else 'not found')" D-xxxxxxxx 2>/dev/null
+```
+
+It prints the stored `description`, `rationale` and `alternatives` (needs the connection
+variables from section 4 or section 1, path 2).
+
+If the user asks where their data is: in the FalkorDB graph named `knowledge_graph`, inside the
+FalkorDB server. With this repository's compose file (path 1) that server keeps it on disk in
+`docker/data/falkordb`. With a FalkorDB that was already running (path 2), it is wherever that
+server stores its data; this repository does not control that. There is no separate output file.
 
 Without an MCP client you can record one directly:
 
