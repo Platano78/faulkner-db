@@ -1,6 +1,7 @@
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
+import os
 import uvicorn
 import time
 import json
@@ -18,14 +19,12 @@ async def startup_init():
     except Exception:
         pass
 
-# Add CORS middleware
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# Same-origin only: the pages under /static call /api on the same host, so no CORS
+# headers are sent and other web pages open in the browser cannot read the graph.
+# The Host check blocks DNS rebinding. To open the UI under another name, list it in
+# VISUALIZATION_ALLOWED_HOSTS (comma-separated).
+ALLOWED_HOSTS = [h.strip() for h in os.getenv("VISUALIZATION_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
 
 # Add timing middleware for monitoring
 @app.middleware("http")
@@ -84,4 +83,4 @@ async def websocket_endpoint(websocket: WebSocket):
         manager.disconnect(websocket)
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=8082, reload=True)
+    uvicorn.run(app, host="127.0.0.1", port=8082)

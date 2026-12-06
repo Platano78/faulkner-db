@@ -1,5 +1,10 @@
 # Faulkner DB Visualization Platform
 
+> **Historical document.** Written for an earlier setup: ports, paths and commands here may no longer
+> match the code. To install and run Faulkner DB today, follow the Quick Start in
+> [README.md](../README.md) (or [AGENTS.md](../AGENTS.md) if you are an AI agent).
+
+
 Interactive web-based visualization for exploring your knowledge graph built with FastAPI, D3.js, and Chart.js.
 
 ## 🎯 Features
@@ -38,7 +43,7 @@ source ../venv/bin/activate
 pip install -r requirements.txt
 
 # Start server
-uvicorn server:app --host 0.0.0.0 --port 8082 --reload
+uvicorn server:app --host 127.0.0.1 --port 8082
 
 # Open browser
 firefox http://localhost:8082/static/index.html
@@ -188,7 +193,7 @@ lsof -i :8082
 kill $(lsof -t -i :8082)
 
 # Start server again
-uvicorn server:app --host 0.0.0.0 --port 8082
+uvicorn server:app --host 127.0.0.1 --port 8082
 ```
 
 ### Empty graph displayed
