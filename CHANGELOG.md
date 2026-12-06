@@ -64,6 +64,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The dashboard's time chart plotted the total node count at a hard-coded "Jun" on a fixed
   Jan-Jun axis; it now counts nodes per month from their timestamps. The single-slice
   placeholder pie chart is removed.
+- Network graph tooltips show a pattern's name and a failure's attempt (they were blank), and
+  the gaps page's "Add Relationship" button, which pointed at a tool that cannot add links, is
+  now "How to link nodes" and explains that links come from `related_to` on `add_decision`.
 - README's backup step copies the snapshot out with `docker compose cp`: the files in
   `docker/data/falkordb` belong to the container's user and are not readable by yours.
 - Starting the server without its Python dependencies prints which package is missing and

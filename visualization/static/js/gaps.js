@@ -71,7 +71,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const addButton = document.getElementById('add-relationship');
     if (addButton) {
         addButton.addEventListener('click', () => {
-            alert('Use MCP find_related tool to add relationships between nodes.');
+            alert('This page is read-only. To link nodes, record a decision through the MCP add_decision tool with their ids in related_to.');
         });
     }
 });

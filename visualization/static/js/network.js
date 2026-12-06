@@ -144,7 +144,7 @@ class NetworkGraph {
             .on('dblclick', (event, d) => this.centerNode(d));
 
         node.append('title')
-            .text(d => `${d.title || d.id}\n${d.description || ''}`);
+            .text(d => `${d.title || d.id}\n${d.description || d.name || d.attempt || ''}`);
 
         this.simulation.on('tick', () => {
             link
