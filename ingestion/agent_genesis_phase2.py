@@ -37,7 +37,7 @@ class Phase2Extractor:
         self.new_conversations = 0
 
         # MKG configuration
-        self.mkg_url = "http://100.80.229.35:1234"
+        self.mkg_url = "http://localhost:1234"
 
         # Load checkpoint from Phase 1
         self.checkpoint = self.load_checkpoint()

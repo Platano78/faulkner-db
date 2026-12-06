@@ -1,5 +1,5 @@
 #!/bin/bash
-# Faulkner-DB Health Check Script (remote: containers live on ai-utility, not locally)
+# Faulkner-DB Health Check Script (remote: reaches the host running the containers over ssh)
 # Run every 5 minutes via cron: */5 * * * * /path/to/faulkner-db/scripts/health-check-faulkner.sh
 
 set -uo pipefail  # no -e: lanes handle their own failures explicitly
@@ -29,7 +29,7 @@ set -a
 . "$ENV_FILE"
 set +a
 
-REMOTE_HOST="${FALKORDB_HOST:-192.168.1.79}"
+REMOTE_HOST="${FALKORDB_HOST:?FALKORDB_HOST not set in $ENV_FILE}"
 
 : "${FALKORDB_PASSWORD:?FALKORDB_PASSWORD not set in $ENV_FILE}"
 

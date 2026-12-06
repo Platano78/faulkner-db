@@ -1,5 +1,10 @@
 # Quick Start: ChromaDB Extractor
 
+> **Historical document.** Written for an earlier setup: ports, paths and commands here may no longer
+> match the code. To install and run Faulkner DB today, follow the Quick Start in
+> [README.md](../README.md) (or [AGENTS.md](../AGENTS.md) if you are an AI agent).
+
+
 5-minute guide to extract Agent Genesis conversations into FalkorDB.
 
 ## Prerequisites Check (30 seconds)
@@ -110,7 +115,7 @@ python3 agent_genesis_chromadb_extractor.py --collection alpha_claude_code
 
 # Remote FalkorDB
 python3 agent_genesis_chromadb_extractor.py \
-  --falkordb-host 192.168.1.100 \
+  --falkordb-host localhost \
   --falkordb-port 6379
 ```
 

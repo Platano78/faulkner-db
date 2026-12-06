@@ -1,6 +1,6 @@
 [Unit]
 Description=Bi-weekly Claude Plan Ingestion Timer
-Documentation=https://github.com/platano/faulkner-db
+Documentation=https://github.com/Platano78/faulkner-db
 
 [Timer]
 # Run every two weeks on Sunday at 3:00 AM

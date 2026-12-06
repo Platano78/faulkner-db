@@ -150,7 +150,7 @@ class FullScaleExtractor:
         self.errors = 0
         
         # MKG configuration
-        self.mkg_url = "http://100.80.229.35:1234"
+        self.mkg_url = "http://localhost:1234"
         
         # Graceful shutdown
         self.shutdown_requested = False

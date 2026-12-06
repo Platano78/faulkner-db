@@ -35,7 +35,7 @@ class AgentGenesisMKGExtractor:
         self.total_processed = 0
         
         # MKG configuration - Qwen3 14B local model with unlimited tokens
-        self.mkg_url = "http://100.80.229.35:1234"  # MKG local model endpoint (Qwen3 14B)
+        self.mkg_url = "http://localhost:1234"  # MKG local model endpoint (Qwen3 14B)
         
     def load_queries(self) -> List[str]:
         """Load search queries from file."""

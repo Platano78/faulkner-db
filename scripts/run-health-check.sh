@@ -7,14 +7,14 @@
 # whatever password rotation has happened in the docker stack.
 #
 # Required env vars (set in the env file):
-#   FALKORDB_HOST       e.g. 192.168.1.79
+#   FALKORDB_HOST       e.g. db-host.example
 #   FALKORDB_PORT       e.g. 6380
 #   FALKORDB_PASSWORD   the FalkorDB auth password
 #
 # To create the env file once:
 #   mkdir -p ~/.config/faulkner-health
 #   cat > ~/.config/faulkner-health/env <<EOF
-#   FALKORDB_HOST=192.168.1.79
+#   FALKORDB_HOST=db-host.example
 #   FALKORDB_PORT=6380
 #   FALKORDB_PASSWORD=YOUR_PASSWORD_HERE
 #   EOF

@@ -36,7 +36,7 @@ class AgentGenesisMKGExtractor:
         self.total_processed = 0
         
         # MKG configuration - Qwen3-Coder-30B local model
-        self.mkg_url = "http://100.80.229.35:1234"
+        self.mkg_url = "http://localhost:1234"
         
     def load_queries(self) -> List[str]:
         """Load search queries from file."""

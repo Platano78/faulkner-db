@@ -95,3 +95,7 @@ comprehensive_mcp_test.py
 # Checkpoint/state files
 *checkpoint*.json
 *_state.json
+
+# Runtime extraction state (per-install, never shipped)
+ingestion/*_checkpoint.json
+ingestion/extraction_log.txt

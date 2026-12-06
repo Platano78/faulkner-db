@@ -16,7 +16,7 @@ class ExtractionBenchmark:
     """Test different extraction strategies."""
     
     def __init__(self):
-        self.mkg_url = "http://100.80.229.35:1234"
+        self.mkg_url = "http://localhost:1234"
         self.test_conversations = []
     
     def create_test_data(self, count: int = 100):
