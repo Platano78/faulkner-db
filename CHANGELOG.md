@@ -5,6 +5,65 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.0] - 2026-12-05
+
+### Added
+
+- **Exact-id lookup in `query_decisions`.** A query made only of node ids (`D-`, `P-` or
+  `F-` plus 8 hex digits, separated by spaces or commas) returns those nodes directly, in
+  the order given, with `source: "id"` and `score: 1.0`. Unknown ids fall through to the
+  hybrid search. Previously an id query returned unrelated decisions.
+- **Supersession markers.** `Decision.superseded_by` is surfaced in result metadata and
+  as a `[SUPERSEDED by D-…]` content prefix; superseded decisions are never hidden.
+- **`scripts/mark_superseded.py`** sets `superseded_by` on decision pairs given with
+  `--pair OLD NEW` (repeatable) or `--file`. Dry run unless `--apply`; idempotent; never
+  overwrites a different existing successor.
+- **`scripts/repair_malformed_decisions.py`** repairs stored decisions whose `rationale`
+  swallowed client tool-call markup. Dry run unless `--apply`.
+- **`scripts/smoke_test.py`** checks an install end to end over MCP (13 tools listed, one
+  decision written and read back by id). Prints `SMOKE OK` or `SMOKE FAIL: <reason>`.
+- `SECURITY.md`, `CLAUDE.md` (imports `AGENTS.md`), and an `AGENTS.md` written for agents
+  installing or using the server.
+
+### Changed
+
+- **`add_decision` guards against leaked tool-call markup.** When a client serialises
+  `</rationale><parameter name="alternatives">[...]` into the rationale, the parseable
+  `alternatives` / `related_to` are recovered and the markup is stripped; anything else
+  that looks like markup is rejected instead of stored.
+- **Quick start rewritten** (README, AGENTS.md, QUICKSTART.md, INSTALL.md): FalkorDB via
+  `docker compose up -d falkordb`, the server in a venv with CPU-only PyTorch, then
+  `scripts/smoke_test.py`. Older guides carry a "historical document" banner.
+- **Docker Compose:** every published port is bound to `127.0.0.1`; `FALKORDB_PASSWORD`
+  has no default and is required; the FalkorDB image is pinned to `6.2.1`; FalkorDB is
+  published on 6380 and the visualization on 8086 (they previously both defaulted to 8082);
+  the visualization service reaches FalkorDB on its internal port.
+- `config/graphiti_config.yaml` defaults to `localhost`.
+- Python requirement stated as 3.10+ (the MCP SDK and FastMCP need it); tested on 3.12 and
+  3.14.
+
+### Fixed
+
+- **Relationship extractor counts only new edges.** `create_relationship` MERGEs
+  idempotently, but every call was counted as created; the connectivity percentage divided
+  every node touched by the newly processed nodes only and could exceed 100%. It now reports
+  new vs already-existing edges and a percentage over all nodes considered, capped at 100.
+- **Visualization API no longer readable cross-site.** It sent
+  `Access-Control-Allow-Origin: *`, so any web page could read the graph from a running
+  stack. CORS headers are gone (the UI is same-origin) and a `Host` allow-list
+  (`VISUALIZATION_ALLOWED_HOSTS`, default `localhost,127.0.0.1`) blocks DNS rebinding.
+- `requirements.txt` now lists `falkordb` and `pyyaml`, which the server imports.
+- Tests run on FastMCP 3 (tool objects are plain functions there), and a test module no
+  longer replaces the real `sentence_transformers` package for modules collected after it.
+- The connection-error message no longer points at a fixed home-directory path.
+
+### Removed
+
+- `ingestion/extraction_log.txt` and the two `ingestion/*_checkpoint.json` files: runtime
+  state from one installation, now git-ignored.
+- The npm configuration helper from the README quick start: it writes a config for the older
+  7-tool server on port 6379.
+
 ## [1.8.0] - 2026-08-18
 
 ### Added
