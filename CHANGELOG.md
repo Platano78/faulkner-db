@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Exact-id lookup in `query_decisions`.** A query made only of node ids (`D-`, `P-` or
-  `F-` plus 8 hex digits, separated by spaces or commas) returns those nodes directly, in
+  `F-` plus 8 lowercase hex digits, separated by spaces or commas) returns those nodes directly, in
   the order given, with `source: "id"` and `score: 1.0`. Unknown ids fall through to the
   hybrid search. Previously an id query returned unrelated decisions.
 - **Supersession markers.** `Decision.superseded_by` is surfaced in result metadata and
@@ -61,6 +61,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Visualization pages `dashboard.html`, `timeline.html` and `gaps.html` loaded their CSS
   and JS from `/static/static/…` (404)** and rendered unstyled and empty; they now use
   `/static/…` like `index.html`.
+- The dashboard's time chart plotted the total node count at a hard-coded "Jun" on a fixed
+  Jan-Jun axis; it now counts nodes per month from their timestamps. The single-slice
+  placeholder pie chart is removed.
+- README's backup step copies the snapshot out with `docker compose cp`: the files in
+  `docker/data/falkordb` belong to the container's user and are not readable by yours.
 - Starting the server without its Python dependencies prints which package is missing and
   how to install it, instead of a traceback.
 - **An unreachable FalkorDB host no longer ends in a traceback.** The startup check retried

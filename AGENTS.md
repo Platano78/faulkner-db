@@ -8,7 +8,8 @@ not need to read source code to install or use it.
 
 ## 1. Agree the path with your user first
 
-Ask which of these they want before running anything:
+Use path 1 when the user asks you to install it on their machine. Ask which path they want
+only when the request leaves the database location or a code change unclear:
 
 1. **Set it up on this machine** (Docker runs FalkorDB, Python runs the MCP server). The default.
 2. **Use a FalkorDB they already run elsewhere.** Ask them for its host and port only. Ask them

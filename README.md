@@ -142,6 +142,7 @@ does not use PostgreSQL.
   decision, pattern and failure), stop the stack with `docker compose stop` and rename
   `docker/data/falkordb` (for example to `docker/data/falkordb.old`) instead of deleting it;
   `docker compose up -d falkordb` then starts empty, and renaming it back restores the graph.
+  When Docker created `docker/data` as root, the rename needs `sudo`.
 
 Connect from Python:
 
@@ -238,7 +239,7 @@ number of reranked results returned.
 ```
 
 **Exact-id lookup.** A query made only of decision/pattern/failure ids (`D-`, `P-` or `F-`
-followed by 8 hex digits, separated by spaces or commas) returns those nodes directly, in the
+followed by 8 lowercase hex digits, separated by spaces or commas) returns those nodes directly, in the
 order given, with `"source": "id"` and `"score": 1.0`. An id that does not exist falls through
 to the normal search.
 
@@ -489,9 +490,14 @@ last line is `Starting MCP server 'faulkner-db' with transport 'stdio'`. The mes
 If the MCP client does not list the server, check that its config uses absolute paths to
 `venv/bin/python` and `mcp_server/server_fastmcp.py`, and restart the client.
 
-FalkorDB data lives in `docker/data/falkordb` (a bind mount). Back it up with
-`docker compose exec falkordb redis-cli -a "$FALKORDB_PASSWORD" --no-auth-warning BGSAVE`
-and copy the `.rdb` file from that folder.
+FalkorDB data lives in `docker/data/falkordb` (a bind mount). Its files belong to the
+container's user, so copy a backup out through Docker, from the `docker` folder with the
+settings loaded:
+
+```bash
+docker compose exec falkordb redis-cli -a "$FALKORDB_PASSWORD" --no-auth-warning BGSAVE
+docker compose cp falkordb:/var/lib/falkordb/data/dump.rdb ./falkordb-backup.rdb
+```
 
 ## 🤝 Contributing
 

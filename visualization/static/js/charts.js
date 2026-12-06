@@ -64,19 +64,25 @@ class DashboardRenderer {
     }
 
     renderCharts() {
-        // Simple placeholder charts
+        // Nodes recorded per month, from each node's timestamp (nodes without one are skipped).
         const timeCtx = document.getElementById('decisions-over-time')?.getContext('2d');
         if (timeCtx) {
+            const perMonth = {};
+            for (const n of this.graphData.nodes || []) {
+                if (typeof n.timestamp === 'string' && n.timestamp.length >= 7) {
+                    const month = n.timestamp.slice(0, 7);
+                    perMonth[month] = (perMonth[month] || 0) + 1;
+                }
+            }
+            const months = Object.keys(perMonth).sort();
             new Chart(timeCtx, {
-                type: 'line',
+                type: 'bar',
                 data: {
-                    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+                    labels: months,
                     datasets: [{
-                        label: 'Decisions',
-                        data: [0, 0, 0, 0, 0, this.stats.node_count || 0],
-                        borderColor: '#3b82f6',
-                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                        tension: 0.4
+                        label: 'Nodes recorded per month',
+                        data: months.map(m => perMonth[m]),
+                        backgroundColor: '#3b82f6'
                     }]
                 },
                 options: {
@@ -84,7 +90,7 @@ class DashboardRenderer {
                     plugins: { legend: { labels: { color: '#e5e7eb' } } },
                     scales: {
                         x: { ticks: { color: '#aaa' }, grid: { color: '#333' } },
-                        y: { ticks: { color: '#aaa' }, grid: { color: '#333' } }
+                        y: { ticks: { color: '#aaa', precision: 0 }, grid: { color: '#333' }, beginAtZero: true }
                     }
                 }
             });
@@ -116,23 +122,6 @@ class DashboardRenderer {
             });
         }
 
-        const projectCtx = document.getElementById('project-distribution')?.getContext('2d');
-        if (projectCtx) {
-            new Chart(projectCtx, {
-                type: 'pie',
-                data: {
-                    labels: ['Current Data'],
-                    datasets: [{
-                        data: [this.stats.node_count || 1],
-                        backgroundColor: ['#3b82f6']
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    plugins: { legend: { labels: { color: '#e5e7eb' } } }
-                }
-            });
-        }
     }
 
     logLoadTime() {

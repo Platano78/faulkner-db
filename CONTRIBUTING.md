@@ -150,10 +150,12 @@ faulkner-db/
 │   ├── graphiti_client.py   # FalkorDB client
 │   ├── hybrid_search.py     # Search implementation
 │   └── gap_detector.py      # NetworkX analysis
+├── common/
+│   └── schemas.py           # Input models (DecisionInput, PatternInput, FailureInput)
 ├── mcp_server/              # MCP server
-│   ├── server.py            # Main server
+│   ├── server_fastmcp.py    # The MCP server (13 tools)
 │   ├── mcp_tools.py         # Tool implementations
-│   └── schemas.py           # Pydantic schemas
+│   └── server.py            # Older 7-tool entry point (legacy)
 ├── docker/                  # Docker configuration
 ├── tests/                   # Test suite
 ├── npm/                     # NPM configuration package
@@ -224,15 +226,10 @@ def test_<function_name>_<scenario>_<expected_result>():
 
 ## Getting Help
 
-- **GitHub Discussions**: https://github.com/platano78/faulkner-db/discussions
-- **Issues**: https://github.com/platano78/faulkner-db/issues
-- **Documentation**: https://github.com/platano78/faulkner-db/wiki
+- **Issues**: https://github.com/Platano78/faulkner-db/issues
 
 ## Recognition
 
-Contributors will be:
-- Listed in CONTRIBUTORS.md
-- Acknowledged in release notes
-- Credited in the README acknowledgments section
+Contributors are acknowledged in the release notes.
 
 Thank you for contributing to Faulkner DB! 🙏

@@ -19,9 +19,9 @@ passwords against FalkorDB. Use an SSH tunnel instead (see [INSTALL.md](INSTALL.
   cannot read the graph through it. It answers only requests whose `Host` header is
   `localhost` or `127.0.0.1` (HTTP 400 otherwise), which blocks DNS-rebinding attacks; set
   `VISUALIZATION_ALLOWED_HOSTS` (comma-separated) to allow other names. It has no login: any
-  program on the machine can read the graph through it while it runs. Graph queries from the
-  API go through FalkorDB's read-only query command. At startup it creates indexes and sets
-  query limits.
+  program on the machine can read the graph through it while it runs. Its request
+  endpoints use FalkorDB's read-only query command; at startup the service also creates
+  indexes and sets server query limits (timeout, result size, query memory).
 - **Writes through the MCP tools** pass the ingestion guards (README, "Ingestion Guards"):
   blocklisted names are rejected, and `add_decision` strips or rejects tool-call markup that a
   client leaked into `rationale` instead of storing it.
