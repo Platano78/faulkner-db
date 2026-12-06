@@ -52,6 +52,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Access-Control-Allow-Origin: *`, so any web page could read the graph from a running
   stack. CORS headers are gone (the UI is same-origin) and a `Host` allow-list
   (`VISUALIZATION_ALLOWED_HOSTS`, default `localhost,127.0.0.1`) blocks DNS rebinding.
+- **Visualization pages `dashboard.html`, `timeline.html` and `gaps.html` loaded their CSS
+  and JS from `/static/static/…` (404)** and rendered unstyled and empty; they now use
+  `/static/…` like `index.html`.
+- Starting the server without its Python dependencies prints which package is missing and
+  how to install it, instead of a traceback.
 - `requirements.txt` now lists `falkordb` and `pyyaml`, which the server imports.
 - Tests run on FastMCP 3 (tool objects are plain functions there), and a test module no
   longer replaces the real `sentence_transformers` package for modules collected after it.

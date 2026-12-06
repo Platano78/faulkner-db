@@ -11,7 +11,26 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from fastmcp import FastMCP
+
+def _missing_dependency(e: ImportError) -> None:
+    """Exit with a plain sentence instead of a traceback when the venv is missing."""
+    print(
+        f"faulkner-db: the Python package '{e.name}' is not installed for {sys.executable}.\n"
+        "Install the dependencies in a virtual environment and start the server with it "
+        "(README, Quick Start):\n"
+        "  python3 -m venv venv\n"
+        "  venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu\n"
+        "  venv/bin/pip install -r requirements.txt\n"
+        "  venv/bin/python mcp_server/server_fastmcp.py",
+        file=sys.stderr,
+    )
+    sys.exit(1)
+
+
+try:
+    from fastmcp import FastMCP
+except ImportError as e:
+    _missing_dependency(e)
 
 # Configure logging to stderr (protocol-compliant)
 logging.basicConfig(
@@ -21,15 +40,20 @@ logging.basicConfig(
 )
 
 # Import existing tool implementations
-from mcp_server.mcp_tools import (
-    add_decision as impl_add_decision,
-    query_decisions as impl_query_decisions,
-    add_pattern as impl_add_pattern,
-    add_failure as impl_add_failure,
-    find_related as impl_find_related,
-    detect_gaps as impl_detect_gaps,
-    get_timeline as impl_get_timeline
-)
+try:
+    from mcp_server.mcp_tools import (
+        add_decision as impl_add_decision,
+        query_decisions as impl_query_decisions,
+        add_pattern as impl_add_pattern,
+        add_failure as impl_add_failure,
+        find_related as impl_find_related,
+        detect_gaps as impl_detect_gaps,
+        get_timeline as impl_get_timeline
+    )
+except ImportError as e:
+    if not e.name or e.name.split(".")[0] in ("mcp_server", "core", "common"):
+        raise  # a bug in this repository, not a missing package
+    _missing_dependency(e)
 
 # Initialize FastMCP server with MCP 2025-11-25 compliance
 mcp = FastMCP(
