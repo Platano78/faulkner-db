@@ -69,6 +69,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   now "How to link nodes" and explains that links come from `related_to` on `add_decision`.
 - The dashboard loads Chart.js pinned to 4.6.2 instead of whatever version the CDN serves.
 - README notes that updates need `docker compose up -d --build` to refresh the visualization image.
+- The visualization container's healthcheck passed its Python one-liner as an argument with
+  spaces, which an engine that splits exec-form arguments ran as `python -c import ...` (a
+  syntax error), so the container never became healthy. The check is now space-free.
 - README's backup step copies the snapshot out with `docker compose cp`: the files in
   `docker/data/falkordb` belong to the container's user and are not readable by yours.
 - Starting the server without its Python dependencies prints which package is missing and

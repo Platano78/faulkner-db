@@ -112,7 +112,8 @@ services:
     networks:
       - faulkner-network
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8082/health')"]
+      # One space-free argument: some engines split exec-form arguments at spaces.
+      test: ["CMD", "python", "-c", "__import__('urllib.request').request.urlopen('http://localhost:8082/health')"]
       interval: 30s
       timeout: 10s
       retries: 3
