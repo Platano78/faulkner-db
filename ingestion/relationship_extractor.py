@@ -60,6 +60,7 @@ class RelationshipExtractor:
             'llm_enhanced': 0,
             'total_edges_created': 0,
             'nodes_processed': 0,
+            'nodes_considered': 0,
             'nodes_with_edges': set(),
         }
         
@@ -639,6 +640,7 @@ Respond ONLY with valid JSON:
         print(f"\n💾 Creating {len(relationships)} edges in FalkorDB...")
         
         created = 0
+        existing = 0
         errors = 0
         
         # Deduplicate relationships (keep highest weight)
@@ -662,13 +664,17 @@ Respond ONLY with valid JSON:
                 properties = {'weight': weight, 'created_at': datetime.now().isoformat()}
                 properties.update(metadata)
                 
-                self.client.db.create_relationship(
+                was_new = self.client.db.create_relationship(
                     from_id=source_id,
                     to_id=target_id,
                     rel_type=rel_type,
                     properties=properties
                 )
-                created += 1
+                # MERGE re-asserts edges that already exist; count only new ones.
+                if was_new is False:
+                    existing += 1
+                else:
+                    created += 1
                 self.stats['nodes_with_edges'].add(source_id)
                 self.stats['nodes_with_edges'].add(target_id)
                 
@@ -680,7 +686,8 @@ Respond ONLY with valid JSON:
                 if errors <= 5:  # Only print first 5 errors
                     print(f"\n  ⚠️  Error creating edge {source_id} -> {target_id}: {e}")
         
-        print(f"\n  ✅ Successfully created {created} edges ({errors} errors)")
+        print(f"\n  ✅ Successfully created {created} new edges "
+              f"({existing} already existed, {errors} errors)")
         self.stats['total_edges_created'] = created
         return created
     
@@ -699,10 +706,13 @@ Respond ONLY with valid JSON:
             'statistics': {
                 'nodes_processed': self.stats['nodes_processed'],
                 'nodes_with_edges': len(self.stats['nodes_with_edges']),
-                'connectivity_percentage': round(
-                    (len(self.stats['nodes_with_edges']) / self.stats['nodes_processed'] * 100) 
-                    if self.stats['nodes_processed'] > 0 else 0, 2
-                ),
+                # Edges touch new AND existing nodes, so divide by every node
+                # considered (incremental runs process only the delta).
+                'connectivity_percentage': round(min(
+                    100.0,
+                    (len(self.stats['nodes_with_edges']) / self.stats['nodes_considered'] * 100)
+                    if self.stats['nodes_considered'] > 0 else 0
+                ), 2),
                 'total_edges_created': self.stats['total_edges_created'],
             },
             'edges_by_layer': {
@@ -795,6 +805,8 @@ Respond ONLY with valid JSON:
             print("\n⚠️  No nodes found in database. Exiting.")
             return self.generate_report(output_report)
         
+        self.stats['nodes_considered'] = len(nodes)
+
         # Step 2: Run all extraction layers
         all_relationships = []
         
@@ -818,7 +830,7 @@ Respond ONLY with valid JSON:
         
         print(f"\nNodes processed: {report['statistics']['nodes_processed']}")
         print(f"Nodes with edges: {report['statistics']['nodes_with_edges']} ({report['statistics']['connectivity_percentage']}%)")
-        print(f"Total edges created: {report['statistics']['total_edges_created']}")
+        print(f"New edges created: {report['statistics']['total_edges_created']}")
         print(f"\nEdges by layer:")
         for layer, count in report['edges_by_layer'].items():
             print(f"  - {layer}: {count}")

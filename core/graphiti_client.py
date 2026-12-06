@@ -145,6 +145,9 @@ class FalkorDBAdapter:
     def create_relationship(self, from_id: str, to_id: str, rel_type: str, properties: Dict = None):
         """Idempotent: re-running with same inputs does not duplicate the edge.
 
+        Returns True if the edge was newly created, False if it already existed,
+        None if the driver reported no stats.
+
         Fingerprint = sha256(from|to|type|evidence)[:16]. MERGE on fingerprint
         collapses exact duplicates across extractor re-runs while preserving
         legitimately distinct same-type edges (different evidence).
@@ -170,7 +173,11 @@ class FalkorDBAdapter:
             f'MERGE (a)-[r:{rel_type} {{fingerprint:"{fp}"}}]->(b)'
             f'{on_create_clause}'
         )
-        self.graph.query(query)
+        result = self.graph.query(query)
+        # True = a new edge was written, False = MERGE matched an existing one,
+        # None = the driver gave no stats (caller must not assume either).
+        created = getattr(result, 'relationships_created', None)
+        return None if created is None else created > 0
     
     def query_relationships(self, node_id: str) -> List[Dict]:
         """Query all relationships for a given node (both incoming and outgoing).
