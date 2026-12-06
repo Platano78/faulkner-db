@@ -5,15 +5,14 @@ After=network.target
 
 [Service]
 Type=oneshot
-WorkingDirectory=%h/project/faulkner-db
-# Wrapper sources docker/.env for credentials and forces FALKORDB_HOST
-# to the actual host (the .env's 'falkordb' is docker-internal only).
+WorkingDirectory=/path/to/faulkner-db
+# The wrapper reads credentials from ~/.config/faulkner-health/env.
 # --strict would exit 1 on any warning, marking the unit failed.
 # Leave it off for the periodic check so persistent warnings (e.g. high
 # Pattern degree on the curated corpus) don't constantly flag failure.
 # Run with --strict manually for ad-hoc gating:
-#   ~/project/faulkner-db/scripts/run-health-check.sh --strict
-ExecStart=%h/project/faulkner-db/scripts/run-health-check.sh
+#   scripts/run-health-check.sh --strict
+ExecStart=/path/to/faulkner-db/scripts/run-health-check.sh
 StandardOutput=journal
 StandardError=journal
 
@@ -27,8 +26,8 @@ WantedBy=multi-user.target
 # Install (user-level systemd):
 #
 #   mkdir -p ~/.config/systemd/user
-#   cp scripts/faulkner-health-graph.service ~/.config/systemd/user/
-#   cp scripts/faulkner-health-graph.timer   ~/.config/systemd/user/
+#   sed "s#/path/to/faulkner-db#$PWD#g" scripts/faulkner-health-graph.service > ~/.config/systemd/user/faulkner-health-graph.service
+#   cp scripts/faulkner-health-graph.timer ~/.config/systemd/user/
 #   systemctl --user daemon-reload
 #   systemctl --user enable --now faulkner-health-graph.timer
 #
@@ -39,6 +38,5 @@ WantedBy=multi-user.target
 # Manual run:
 #   systemctl --user start faulkner-health-graph.service
 #
-# EnvironmentFile loads FALKORDB_HOST/PORT/PASSWORD from docker/.env so
-# the same credentials work for both the docker-compose stack and this
-# scheduled job.
+# run-health-check.sh reads FALKORDB_HOST/PORT/PASSWORD from
+# ~/.config/faulkner-health/env (see INSTALL.md).

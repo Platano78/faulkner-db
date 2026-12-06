@@ -265,7 +265,7 @@ cat reports/knowledge_map.json
 | Query response | <2s | `curl -w "Time: %{time_total}s\n" http://localhost:8082/api/stats` |
 | Viz load time | <1s | Browser DevTools Network tab |
 | Memory usage | <4GB | `docker stats --no-stream` |
-| Startup time | ~60s | `./validate-autostart.sh` |
+| Startup time | ~60s | `docker/validate-autostart.sh` |
 
 ---
 

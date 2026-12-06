@@ -405,7 +405,9 @@ FALKORDB_PASSWORD=YOUR_PASSWORD
 EOF
 chmod 600 ~/.config/faulkner-health/env
 
-cp scripts/faulkner-health-graph.{service,timer} ~/.config/systemd/user/
+mkdir -p ~/.config/systemd/user
+sed "s#/path/to/faulkner-db#$PWD#g" scripts/faulkner-health-graph.service > ~/.config/systemd/user/faulkner-health-graph.service
+cp scripts/faulkner-health-graph.timer ~/.config/systemd/user/
 systemctl --user daemon-reload
 systemctl --user enable --now faulkner-health-graph.timer
 ```
@@ -522,9 +524,7 @@ MIT License - see [LICENSE](LICENSE) for details.
 
 ## 📞 Support
 
-- **Issues**: https://github.com/platano78/faulkner-db/issues
-- **Discussions**: https://github.com/platano78/faulkner-db/discussions
-- **Documentation**: https://github.com/platano78/faulkner-db/wiki
+- **Issues**: https://github.com/Platano78/faulkner-db/issues
 
 ## 🙏 Acknowledgments
 

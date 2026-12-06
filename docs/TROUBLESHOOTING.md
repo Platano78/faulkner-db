@@ -706,7 +706,6 @@ docker-compose exec postgres psql -U postgres -c "GRANT ALL PRIVILEGES ON DATABA
 
 **Documentation:**
 - [User Guide](USER_GUIDE.md) - Complete usage instructions
-- [System Status](SYSTEM_STATUS.md) - Current state and architecture
 - [Tech Stack](TECH_STACK.md) - Technology details
 
 **Quick Validation:**

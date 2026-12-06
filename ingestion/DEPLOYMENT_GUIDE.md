@@ -311,7 +311,7 @@ ingestion/
 ## Questions?
 
 If something goes wrong:
-1. Check `ingestion/optimized_checkpoint.json` for current progress
+1. Check the checkpoint file the extractor writes (`optimized_checkpoint.json` in `ingestion/`) for current progress
 2. Review the output logs for errors
 3. Refer to "Troubleshooting" section above
 4. The checkpoint system means you can always resume

@@ -45,13 +45,13 @@ chmod 600 ~/.config/faulkner-health/env
 ```
 
 - `scripts/run-health-check.sh` runs `health_check.py` with that file. The systemd user units
-  `scripts/faulkner-health-graph.{service,timer}` run it every 6 hours; they assume the clone is
-  at `~/project/faulkner-db`, so edit `WorkingDirectory` and `ExecStart` if yours is elsewhere,
-  then:
+  `scripts/faulkner-health-graph.{service,timer}` run it every 6 hours. Install them from the
+  clone (the `sed` fills in the clone's path):
 
   ```bash
   mkdir -p ~/.config/systemd/user
-  cp scripts/faulkner-health-graph.{service,timer} ~/.config/systemd/user/
+  sed "s#/path/to/faulkner-db#$PWD#g" scripts/faulkner-health-graph.service > ~/.config/systemd/user/faulkner-health-graph.service
+  cp scripts/faulkner-health-graph.timer ~/.config/systemd/user/
   systemctl --user daemon-reload
   systemctl --user enable --now faulkner-health-graph.timer
   ```

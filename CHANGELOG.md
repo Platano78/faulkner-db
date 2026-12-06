@@ -59,7 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
-- `ingestion/extraction_log.txt` and the two `ingestion/*_checkpoint.json` files: runtime
+- The extraction log and the two checkpoint JSON files under `ingestion/`: runtime
   state from one installation, now git-ignored.
 - The npm configuration helper from the README quick start: it writes a config for the older
   7-tool server on port 6379.
@@ -101,7 +101,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
-- `scripts/daily_sync.sh` — superseded legacy ingestion lane (its ingestion branch
+- scripts/daily_sync.sh — superseded legacy ingestion lane (its ingestion branch
   was a placeholder); the live daily pipeline is the Agent Genesis sync's
   incremental Faulkner relationship extractor plus the remote maintenance timer.
 
@@ -264,8 +264,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The MKG playbook persistence has moved out of Faulkner-DB entirely.
   Consumers of Faulkner-DB no longer see playbook-* Patterns. MKG's new
   store lives in the `deepseek-mcp-bridge` repo at
-  `mkg/playbook/store.py` (Python) and
-  `src/intelligence/playbook-store.js` (Node). Both bind to the same
+  mkg/playbook/store.py (Python) and
+  src/intelligence/playbook-store.js (Node), in the separate MKG project. Both bind to the same
   SQLite file.
 
 ## [1.6.0] - 2026-04-23

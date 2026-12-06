@@ -614,7 +614,6 @@ curl http://localhost:8082/api/export > knowledge_graph.json
 ## Getting Help
 
 **Documentation:**
-- [System Status](SYSTEM_STATUS.md)
 - [Tech Stack](TECH_STACK.md)
 - [Troubleshooting](TROUBLESHOOTING.md)
 - [Roadmap](ROADMAP.md)
