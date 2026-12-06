@@ -71,7 +71,7 @@ async def main() -> int:
                 return fail(f"query_decisions returned the wrong node: {row}")
     except Exception as e:  # the server exits early (bad password, no FalkorDB): say so plainly
         return fail(f"could not talk to the MCP server ({type(e).__name__}: {e}). "
-                    "Run `venv/bin/python mcp_server/server_fastmcp.py` to see its startup error.")
+                    "Run `venv/bin/python mcp_server/server_fastmcp.py </dev/null` to see its startup error.")
     print("SMOKE OK")
     return 0
 

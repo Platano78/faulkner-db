@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Optional
 from dataclasses import dataclass
 import redis
+from redis.backoff import NoBackoff
+from redis.retry import Retry
 
 
 @dataclass
@@ -67,12 +69,16 @@ def load_config() -> FalkorDBConfig:
 def validate_connection(config: FalkorDBConfig) -> None:
     """Validate FalkorDB connection. Raises on failure with actionable message."""
     try:
+        # One attempt, 5 s: an unreachable host should fail fast with a plain message,
+        # not retry for a minute and end in a traceback.
         client = redis.Redis(
             host=config.host,
             port=config.port,
             password=config.password,
             decode_responses=True,
-            socket_connect_timeout=5
+            socket_connect_timeout=5,
+            socket_timeout=5,
+            retry=Retry(NoBackoff(), 0),
         )
         client.ping()
         client.close()
@@ -93,12 +99,13 @@ def validate_connection(config: FalkorDBConfig) -> None:
             f"     add FALKORDB_PASSWORD to its env section\n"
         ) from e
 
-    except redis.ConnectionError as e:
+    except (redis.ConnectionError, redis.TimeoutError) as e:
+        reason = "no answer within 5 s" if isinstance(e, redis.TimeoutError) else "connection refused or host not found"
         raise ConnectionError(
             f"\n"
             f"  FAULKNER-DB CONNECTION FAILED\n"
             f"\n"
-            f"  Could not connect to FalkorDB at {config.host}:{config.port}\n"
+            f"  Could not connect to FalkorDB at {config.host}:{config.port} ({reason})\n"
             f"\n"
             f"  Ensure the container is running:\n"
             f"    docker ps | grep faulkner-db-falkordb\n"

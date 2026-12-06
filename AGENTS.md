@@ -11,8 +11,10 @@ not need to read source code to install or use it.
 Ask which of these they want before running anything:
 
 1. **Set it up on this machine** (Docker runs FalkorDB, Python runs the MCP server). The default.
-2. **Use a FalkorDB they already run elsewhere.** Ask them for its host, port and password;
-   skip the Docker step and use those values instead of `docker/.env`.
+2. **Use a FalkorDB they already run elsewhere.** Ask them for its host and port only. Ask them
+   to put the password into `docker/.env` themselves (`FALKORDB_PASSWORD=...`, created with
+   `cp docker/.env.example docker/.env` if missing) rather than pasting it into the chat. Skip
+   the Docker step; export `FALKORDB_HOST`/`FALKORDB_PORT` with their values after loading the file.
 3. **Change the code.** Use the code map in section 8.
 
 ## 2. Ask before downloading
@@ -22,8 +24,8 @@ Tell the user what will be downloaded and get a yes first:
 | Download | Size | Licence |
 |---|---|---|
 | `falkordb/falkordb:6.2.1` Docker image | 539 MB | SSPL v1 (self-hosting is free; offering it as a service has conditions) |
-| Python packages with CPU-only PyTorch | about 1.3 GB installed | open-source licences |
-| `cross-encoder/ms-marco-MiniLM-L-6-v2`, fetched on the first text search | 92 MB | Apache-2.0 |
+| Python packages with CPU-only PyTorch | 1.6 GB installed | open-source licences |
+| `cross-encoder/ms-marco-MiniLM-L-6-v2`, fetched on the first text search with matches | 92 MB | Apache-2.0 |
 | `sentence-transformers/all-MiniLM-L6-v2`, only for `scripts/generate_embeddings.py` | 92 MB | Apache-2.0 |
 
 Requirements: Docker with `docker compose` (v2), Python 3.10 or newer with `venv`
@@ -61,7 +63,7 @@ set -a; . docker/.env; set +a
 venv/bin/python scripts/smoke_test.py; echo "exit=$?"
 ```
 
-Success is exactly this shape, then `exit=0`:
+Success ends with exactly this shape (after the server's log lines), then `exit=0`:
 
 ```
 tools: 13
@@ -117,19 +119,22 @@ venv/bin/python -c "import asyncio; from mcp_server import mcp_tools as t; print
 - Ask before any download (section 2).
 - Do not delete or move `docker/data/`: it is the user's graph. If the user wants to start
   over, follow README "Security Configuration" (rename, never delete) after they confirm.
-- Scripts that write to the graph (`scripts/mark_superseded.py`, `scripts/repair_malformed_decisions.py`,
-  `scripts/purge_*.py`) are dry runs unless given `--apply`. Show the user the dry run first.
+- Scripts that write to the graph start as dry runs: `scripts/mark_superseded.py` and
+  `scripts/repair_malformed_decisions.py` write only with `--apply`, the `scripts/purge_*.py`
+  scripts only with `--no-dry-run`. Show the user the dry run and get a yes before writing.
 - Run the tests only when the user asks or after you changed code:
   `venv/bin/python -m pytest tests/ -q` (no FalkorDB needed).
 
 ## 7. Troubleshooting
 
-`venv/bin/python mcp_server/server_fastmcp.py` (from the repo root, with the env loaded) prints
-the server's startup message.
+`venv/bin/python mcp_server/server_fastmcp.py </dev/null` (from the repo root, with the env
+loaded) prints the server's startup check and exits. Always keep the `</dev/null`: without it the
+server waits for an MCP client and never returns. Success ends with
+`Starting MCP server 'faulkner-db' with transport 'stdio'`.
 
 | You see | Cause | Do this |
 |---|---|---|
-| `FAULKNER-DB CONNECTION FAILED` | FalkorDB is not running or is on another port | `cd docker && docker compose ps`, then `docker compose up -d falkordb`; check `FALKORDB_PORT` |
+| `FAULKNER-DB CONNECTION FAILED` | FalkorDB is not running, is on another port, or its host is unreachable | `cd docker && docker compose ps`, then `docker compose up -d falkordb`; check `FALKORDB_PORT` |
 | `FAULKNER-DB AUTHENTICATION FAILED` | the password differs from `docker/.env` | load it with `set -a; . docker/.env; set +a` |
 | `required variable FALKORDB_PASSWORD is missing a value` | `FALKORDB_PASSWORD` is empty in `docker/.env` | set it (section 3), then `docker compose up -d falkordb` |
 | `SMOKE FAIL: fastmcp is not installed` | the venv was skipped or the install stopped | `venv/bin/pip install -r requirements.txt` |

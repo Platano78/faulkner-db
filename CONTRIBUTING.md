@@ -84,9 +84,6 @@ set -a; . docker/.env; set +a
 venv/bin/python scripts/smoke_test.py
 ```
 
-New test files under `tests/` match the `.gitignore` pattern `test_*.py`, so add them with
-`git add -f tests/test_<name>.py`.
-
 ### Running Tests
 
 ```bash

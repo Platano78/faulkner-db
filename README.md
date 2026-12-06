@@ -13,7 +13,7 @@ it to remember *why* things were decided, across sessions and projects. You need
 
 - Docker with Compose v2 (`docker compose`), to run the FalkorDB graph database
 - Python 3.10 or newer with `venv` (tested on 3.12 and 3.14; on Debian/Ubuntu install `python3-venv`)
-- About 1.5 GB of disk for the CPU-only Python dependencies, plus the images listed below
+- About 2.3 GB of disk: 1.6 GB for the Python environment, 0.54 GB for the FalkorDB image, plus a 92 MB model
 
 No GPU is needed. Everything runs on your machine and every port is bound to `127.0.0.1`.
 
@@ -49,7 +49,7 @@ set -a; . docker/.env; set +a
 venv/bin/python scripts/smoke_test.py
 ```
 
-Step 3 prints:
+Step 3 ends with these lines (the server's own log lines come first):
 
 ```
 tools: 13
@@ -67,14 +67,14 @@ What gets downloaded, and under which licence:
 |---|---|---|---|
 | `falkordb/falkordb:6.2.1` Docker image | step 1 | 539 MB | [SSPL v1](https://github.com/FalkorDB/FalkorDB/blob/master/LICENSE.txt) (free to self-host; offering it as a service has conditions) |
 | Python packages (`requirements.txt`, CPU PyTorch) | step 2 | see [Installed size](#installed-size) | various open-source licences |
-| `cross-encoder/ms-marco-MiniLM-L-6-v2` | first text (non-id) `query_decisions` | 92 MB | [Apache-2.0](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2) |
+| `cross-encoder/ms-marco-MiniLM-L-6-v2` | first text (non-id) `query_decisions` that finds matches to rerank | 92 MB | [Apache-2.0](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2) |
 | `sentence-transformers/all-MiniLM-L6-v2` | only if you run `scripts/generate_embeddings.py` (for `query_patterns_semantic`) | 92 MB | [Apache-2.0](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) |
 
 Both Hugging Face models are fetched automatically into `~/.cache/huggingface` when first needed.
 
 ### Installed size
 
-Measured on a clean install: the virtual environment is about 1.3 GB with CPU-only PyTorch.
+Measured on clean installs (Python 3.12 and 3.14): the virtual environment is 1.6 GB with CPU-only PyTorch.
 Without the `--index-url` line pip installs the CUDA build of PyTorch, which is several GB larger.
 
 ### Connect your MCP client
@@ -435,9 +435,11 @@ Runs every 6 hours; output in `journalctl --user -u faulkner-health-graph`.
 | `scripts/mark_superseded.py` | Set `superseded_by` on decision pairs (`--pair OLD NEW`, `--file`); dry run unless `--apply`. |
 | `scripts/repair_malformed_decisions.py` | Repair decisions whose rationale swallowed tool-call markup (`</rationale><parameter …>`); dry run unless `--apply`. |
 
-All destructive scripts default to `--dry-run`, take a server-side BGSAVE
-plus a paginated local JSON dump before any mutation, and emit a
-JSON manifest under `logs/` for traceability.
+The purge and migration scripts default to `--dry-run` (write with `--no-dry-run`), take a
+server-side BGSAVE plus a paginated local JSON dump before any mutation, and emit a JSON manifest
+under `logs/`. `mark_superseded.py` and `repair_malformed_decisions.py` are dry runs unless given
+`--apply` and take no backup themselves: back up first (README "Troubleshooting" shows a one-line
+BGSAVE).
 
 ## 🛠️ Technical Stack
 
@@ -463,18 +465,21 @@ Design targets from earlier versions, not benchmarks shipped with this release:
 ### Environment Variables
 
 The stack reads `docker/.env` (copied from [`docker/.env.example`](docker/.env.example), which
-documents every value). The MCP server and the scripts read `FALKORDB_HOST` (default
-`localhost`), `FALKORDB_PORT` (default `6380`) and `FALKORDB_PASSWORD` from their environment;
-when none of them is set they fall back to `config/graphiti_config.yaml`.
+documents every value). The MCP server reads its connection from the environment when
+`FALKORDB_HOST` or `FALKORDB_PASSWORD` is set: then `FALKORDB_HOST` defaults to `localhost` and
+`FALKORDB_PORT` to `6380`. With neither set it uses `config/graphiti_config.yaml` instead, and
+`FALKORDB_PORT` alone is ignored. Set all three together.
 
 ## 🐛 Troubleshooting
 
-Run `venv/bin/python mcp_server/server_fastmcp.py` from the repository root to see the
-server's own startup message. The ones you can meet:
+Run `venv/bin/python mcp_server/server_fastmcp.py </dev/null` from the repository root (with the
+connection variables set) to see the server's own startup check. It prints the check and exits:
+the `</dev/null` closes its input, which an MCP client would otherwise hold open. On success the
+last line is `Starting MCP server 'faulkner-db' with transport 'stdio'`. The messages you can meet:
 
 | Message | Cause | Fix |
 |---|---|---|
-| `FAULKNER-DB CONNECTION FAILED` / `Could not connect to FalkorDB at localhost:6380` | FalkorDB is not running, or it is published on another port | `cd docker && docker compose ps`; start it with `docker compose up -d falkordb`; check `FALKORDB_PORT` |
+| `FAULKNER-DB CONNECTION FAILED` / `Could not connect to FalkorDB at localhost:6380 (…)` | FalkorDB is not running, is published on another port, or (another host) is unreachable | `cd docker && docker compose ps`; start it with `docker compose up -d falkordb`; check `FALKORDB_PORT` |
 | `FAULKNER-DB AUTHENTICATION FAILED` / `rejected the password` | `FALKORDB_PASSWORD` differs from the one in `docker/.env` | export the same password, or `set -a; . docker/.env; set +a` |
 | `required variable FALKORDB_PASSWORD is missing a value` (from `docker compose`) | `FALKORDB_PASSWORD` is empty in `docker/.env` | set it, then run `docker compose up -d falkordb` again |
 | `SMOKE FAIL: fastmcp is not installed` | the venv was not used, or step 2 did not finish | `venv/bin/pip install -r requirements.txt` |

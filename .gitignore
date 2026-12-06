@@ -48,6 +48,7 @@ logs/
 *PROTOCOL*.md
 monitor_*.py
 test_*.py
+!tests/test_*.py
 tmp_*.py
 
 # Docker data

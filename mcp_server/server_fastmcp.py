@@ -552,4 +552,8 @@ def startup_health_check():
 startup_health_check()
 
 if __name__ == "__main__":
-    mcp.run()
+    # No banner: it is an advert on stderr and triggers an update check against PyPI.
+    try:
+        mcp.run(show_banner=False)
+    except TypeError:  # FastMCP releases without the show_banner argument
+        mcp.run()

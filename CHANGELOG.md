@@ -63,6 +63,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `/static/…` like `index.html`.
 - Starting the server without its Python dependencies prints which package is missing and
   how to install it, instead of a traceback.
+- **An unreachable FalkorDB host no longer ends in a traceback.** The startup check retried
+  for about a minute and then raised `redis.exceptions.TimeoutError`; it now makes one 5-second
+  attempt and prints `FAULKNER-DB CONNECTION FAILED ... (no answer within 5 s)`.
+- The server no longer prints FastMCP's banner, which also made an update check against PyPI
+  on every start.
+- Test files under `tests/` were matched by the `.gitignore` rule `test_*.py`, which hid them
+  from search tools that honour `.gitignore`; `tests/test_*.py` is now excepted.
 - `requirements.txt` now lists `falkordb` and `pyyaml`, which the server imports.
 - Tests run on FastMCP 3 (tool objects are plain functions there), and a test module no
   longer replaces the real `sentence_transformers` package for modules collected after it.

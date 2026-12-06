@@ -255,17 +255,8 @@ curl http://localhost:8082/health
 - Firefox: Ctrl+Shift+Del → Cached Web Content
 - Or use incognito/private mode
 
-**Check firewall settings:**
-```bash
-# Windows: Allow port 8082
-netsh advfirewall firewall add rule name="Faulkner Viz" dir=in action=allow protocol=TCP localport=8082
-
-# Linux: UFW
-sudo ufw allow 8082/tcp
-
-# Linux: iptables
-sudo iptables -A INPUT -p tcp --dport 8082 -j ACCEPT
-```
+**Remote access:** the visualization has no login, so do not open its port in a firewall. Reach it
+from another machine through an SSH tunnel (see INSTALL.md).
 
 **Verify Docker network:**
 ```bash
