@@ -190,15 +190,15 @@ def populate_real_decisions():
         decisions.append(d3)
         print(f"   ✅ {d3}")
 
-        # Decision 4: DevOracle Local Training
-        print("\n[4/10] Adding DevOracle local training decision...")
+        # Decision 4: Local Batch Jobs
+        print("\n[4/10] Adding local batch-job decision...")
         d4 = populator.add_decision(
-            description="Train DevOracle locally on RTX 5080 16GB using nanochat framework instead of cloud training",
-            rationale="Local training eliminates ongoing API costs, provides gaming-friendly pause/resume capabilities, uses existing RTX 5080 hardware efficiently, and allows experimentation without per-token charges. Depth 8 validation (4 hours) proves viability before depth 16 production (32 hours). Training data comes from Faulkner DB knowledge graph exports.",
+            description="Run the nightly embedding batch on a local workstation instead of a cloud job runner",
+            rationale="The batch is small enough for one machine, runs while nobody is working, and avoids per-hour cloud costs. A short validation run proves the setup before the full nightly schedule. Input data comes from Faulkner DB knowledge graph exports.",
             alternatives=[
-                "Cloud training on Runpod/Lambda Labs - ongoing costs, no pause for gaming",
-                "Use only retrieval systems without training - misses opportunity to bake knowledge into weights",
-                "Fine-tune existing models - less specialized than training from scratch on domain knowledge"
+                "Cloud job runner - ongoing per-hour costs for a small nightly job",
+                "Run the batch during working hours - competes with interactive use of the machine",
+                "Skip the batch and embed on demand - slower first queries"
             ],
             related_to=[d2]
         )
@@ -224,8 +224,8 @@ def populate_real_decisions():
         print("\n[6/10] Adding gaming-friendly pattern...")
         p1 = populator.add_pattern(
             name="Gaming-Friendly Development Infrastructure",
-            context="Development infrastructure must not compete with gaming GPU/VRAM usage. RTX 5080 16GB needs to be available for gaming without stopping development services.",
-            implementation="All services run in Docker with: (1) CPU-only components where possible (FalkorDB, embeddings, reranking), (2) Easy stop: docker-compose down, (3) Easy start: docker-compose up -d, (4) GPU services (like DevOracle training) use Ctrl+Z pause or checkpoint-based resumption, (5) Training jobs save frequent checkpoints (every 500 iterations)",
+            context="Development infrastructure shares a workstation with other GPU workloads and must give the GPU back without stopping development services.",
+            implementation="All services run in Docker with: (1) CPU-only components where possible (FalkorDB, embeddings, reranking), (2) Easy stop: docker-compose down, (3) Easy start: docker-compose up -d, (4) GPU jobs (like the nightly batch) use Ctrl+Z pause or checkpoint-based resumption, (5) Training jobs save frequent checkpoints (every 500 iterations)",
             use_cases=[
                 "When designing new development infrastructure",
                 "When selecting between cloud and local solutions",
