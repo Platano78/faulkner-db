@@ -100,3 +100,6 @@ comprehensive_mcp_test.py
 # Runtime extraction state (per-install, never shipped)
 ingestion/*_checkpoint.json
 ingestion/extraction_log.txt
+
+# npm pack output
+npm/*.tgz

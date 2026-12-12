@@ -10,21 +10,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '22'
           registry-url: 'https://registry.npmjs.org'
-      
+
       - name: Test npm package
         run: |
           cd npm
-          npm pack
-          tar -tzf faulkner-db-config-*.tgz
-      
+          TARBALL=$(npm pack --silent | tail -n 1)
+          echo "Packed $TARBALL"
+          tar -tzf "$TARBALL"
+          tar -tzf "$TARBALL" | grep -qx 'package/bin/setup.js'
+
       - name: Publish to npm
         run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::warning::NPM_TOKEN not set; skipping npm publish"
+            exit 0
+          fi
           cd npm
           npm publish --access=public
         env:
