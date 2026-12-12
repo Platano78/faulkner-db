@@ -1,122 +1,67 @@
 # faulkner-db-config
 
-> **Obsolete: do not run this helper.** It writes a config for the older 7-tool server
-> (`mcp_server.server`) on port 6379 with a placeholder path and no password. Register the
-> server as shown in [README.md](../README.md), "Connect your MCP client".
+> Register the Faulkner DB MCP server (`mcp_server/server_fastmcp.py`) in Claude Desktop's
+> `claude_desktop_config.json`.
 
+This helper writes the same entry as the manual steps in the main
+[README](../README.md), "Connect your MCP client". It needs a faulkner-db checkout with its
+Python virtual environment set up and FalkorDB running.
 
-> Configure Claude Desktop/Code to use Faulkner DB MCP server
-
-This CLI tool automatically configures your Claude installation to use Faulkner DB for temporal knowledge graph management and architectural decision tracking.
-
-## Installation
+## Usage
 
 ```bash
-npx faulkner-db-config setup
+export FALKORDB_PASSWORD=...        # the value from docker/.env
+npx faulkner-db-config setup \
+  --repo /absolute/path/to/faulkner-db \
+  --python /absolute/path/to/faulkner-db/venv/bin/python
 ```
 
-Or install globally:
+| Option | Meaning |
+|--------|---------|
+| `--repo <path>` | Required. Your faulkner-db checkout; must contain `mcp_server/server_fastmcp.py`. |
+| `--python <path>` | The Python that runs the server (your venv's). Default: `python3` from `PATH`. |
+| `--password-env NAME` | Environment variable that holds the FalkorDB password. Default: `FALKORDB_PASSWORD`. |
+| `--force` | Replace an existing `faulkner-db` entry. Without it, an existing entry is left alone. |
+
+The written entry:
+
+```json
+{
+  "command": "<--python value, or python3>",
+  "args": ["<--repo>/mcp_server/server_fastmcp.py"],
+  "env": {
+    "FALKORDB_HOST": "localhost",
+    "FALKORDB_PORT": "6380",
+    "FALKORDB_PASSWORD": "<value of the environment variable>"
+  }
+}
+```
+
+The helper refuses to write if `--repo` is missing or wrong, or if the password variable is
+unset. The password is stored in plain text in Claude's config file, as with any MCP `env`
+entry; `status` prints it as `***`.
+
+## Other commands
 
 ```bash
-npm install -g faulkner-db-config
-faulkner-db-config setup
+npx faulkner-db-config status   # show the current entry (password hidden)
+npx faulkner-db-config remove   # delete the faulkner-db entry
 ```
 
-## What it does
-
-1. Detects your Claude configuration file location (macOS/Windows/Linux/WSL)
-2. Adds Faulkner DB MCP server to your Claude configuration
-3. Provides next steps for starting the Docker stack
-4. Verifies Docker availability
-
-## Commands
-
-### Setup (default)
-
-Configure Claude to use Faulkner DB:
-
-```bash
-npx faulkner-db-config setup
-```
-
-### Status
-
-Check current configuration status:
-
-```bash
-npx faulkner-db-config status
-```
-
-### Remove
-
-Remove Faulkner DB from Claude configuration:
-
-```bash
-npx faulkner-db-config remove
-```
-
-## Prerequisites
-
-- **Node.js** 16+
-- **Python** 3.8+
-- **Docker** (for running Faulkner DB)
-
-## Full Setup
-
-For the complete Faulkner DB installation:
-
-```bash
-# 1. Clone the repository
-git clone https://github.com/platano78/faulkner-db.git
-cd faulkner-db
-
-# 2. Configure Claude (if not done by setup script)
-npx faulkner-db-config setup
-
-# 3. Start the Docker stack
-cd docker
-docker-compose up -d
-
-# 4. Restart Claude Desktop/Code
-
-# 5. Verify the setup
-npx faulkner-db-config status
-```
-
-## Configuration File Locations
+## Config file locations
 
 | Platform | Path |
 |----------|------|
 | macOS | `~/Library/Application Support/Claude/claude_desktop_config.json` |
 | Windows | `%APPDATA%\Claude\claude_desktop_config.json` |
 | Linux | `~/.config/Claude/claude_desktop_config.json` |
-| WSL | Uses Windows path automatically |
 
-## Troubleshooting
+Claude Code does not use this file; register it with `claude mcp add` as the main README shows.
+Restart Claude Desktop after changing the config.
 
-### Docker not found
-Faulkner DB requires Docker to run. Install Docker from https://docs.docker.com/get-docker/
+## Requirements
 
-### Python not found
-Ensure Python 3.8+ is installed and available in your PATH.
-
-### Configuration not applied
-After running setup, restart Claude Desktop/Code for changes to take effect.
-
-### MCP server not starting
-1. Verify Docker stack is running: `docker-compose ps`
-2. Check Faulkner DB logs: `docker-compose logs -f`
-3. Ensure FalkorDB is accessible on port 6379
-
-## About Faulkner DB
-
-Faulkner DB is a temporal knowledge graph system that helps teams:
-- Track architectural decisions over time
-- Document implementation patterns and failures
-- Query historical knowledge with hybrid search
-- Detect knowledge gaps using graph analysis
-
-Learn more: https://github.com/platano78/faulkner-db
+Node.js 16 or newer. No dependencies.
 
 ## License
 

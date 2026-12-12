@@ -13,16 +13,8 @@ function getClaudeConfigPath() {
   if (platform === 'darwin') {
     return path.join(homeDir, 'Library/Application Support/Claude/claude_desktop_config.json');
   } else if (platform === 'win32') {
-    // Check if running in WSL
-    try {
-      execSync('uname -r', { encoding: 'utf8' }).includes('microsoft');
-      // WSL - use Windows path
-      const username = process.env.USER || 'User';
-      return `/mnt/c/Users/${username}/AppData/Roaming/Claude/claude_desktop_config.json`;
-    } catch {
-      // Native Windows
-      return path.join(process.env.APPDATA, 'Claude/claude_desktop_config.json');
-    }
+    return path.join(process.env.APPDATA || path.join(homeDir, 'AppData/Roaming'),
+      'Claude/claude_desktop_config.json');
   } else {
     // Linux
     return path.join(homeDir, '.config/Claude/claude_desktop_config.json');
@@ -39,28 +31,27 @@ function checkDockerAvailable() {
   }
 }
 
-// Read Claude config
+function fail(message) {
+  console.error(`Error: ${message}`);
+  process.exit(1);
+}
+
+// Read Claude config. An unreadable or invalid file is an error, never silently replaced.
 function readClaudeConfig(configPath) {
-  try {
-    if (!fs.existsSync(configPath)) {
-      // Create config directory if it doesn't exist
-      const configDir = path.dirname(configPath);
-      if (!fs.existsSync(configDir)) {
-        fs.mkdirSync(configDir, { recursive: true });
-      }
-      return { mcpServers: {} };
-    }
-    const content = fs.readFileSync(configPath, 'utf8');
-    return JSON.parse(content);
-  } catch (error) {
-    console.error(`Error reading Claude config: ${error.message}`);
+  if (!fs.existsSync(configPath)) {
     return { mcpServers: {} };
+  }
+  try {
+    return JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  } catch (error) {
+    fail(`Cannot read ${configPath}: ${error.message}`);
   }
 }
 
 // Write Claude config
 function writeClaudeConfig(configPath, config) {
   try {
+    fs.mkdirSync(path.dirname(configPath), { recursive: true });
     fs.writeFileSync(configPath, JSON.stringify(config, null, 2));
     return true;
   } catch (error) {
@@ -69,117 +60,161 @@ function writeClaudeConfig(configPath, config) {
   }
 }
 
-// Setup Faulkner DB MCP server
-function setup() {
-  console.log('🔧 Faulkner DB MCP Server Setup\n');
-
-  // Check Docker
-  if (!checkDockerAvailable()) {
-    console.warn('⚠️  Warning: Docker not found. Faulkner DB requires Docker to run.');
-    console.log('   Please install Docker: https://docs.docker.com/get-docker/\n');
+// Parse "--flag value" / "--flag" arguments that follow the command word
+function parseOptions(argv) {
+  const opts = { force: false };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--force') {
+      opts.force = true;
+    } else if (arg === '--repo' || arg === '--python' || arg === '--password-env') {
+      const value = argv[i + 1];
+      if (value === undefined || value.startsWith('--')) {
+        fail(`${arg} needs a value.`);
+      }
+      opts[arg === '--password-env' ? 'passwordEnv' : arg.slice(2)] = value;
+      i++;
+    } else {
+      fail(`Unknown option: ${arg}`);
+    }
   }
+  return opts;
+}
 
+// Register mcp_server/server_fastmcp.py, the same entry README.md documents
+function setup(opts) {
   const configPath = getClaudeConfigPath();
-  console.log(`📍 Claude config: ${configPath}\n`);
+  console.log(`Claude config: ${configPath}\n`);
 
-  let config = readClaudeConfig(configPath);
-
-  // Add Faulkner DB MCP server
+  const config = readClaudeConfig(configPath);
   if (!config.mcpServers) {
     config.mcpServers = {};
   }
 
-  if (config.mcpServers['faulkner-db']) {
-    console.log('✅ Faulkner DB MCP server already configured');
+  if (config.mcpServers['faulkner-db'] && !opts.force) {
+    console.log('Faulkner DB MCP server already configured (use --force to replace it)');
     return;
   }
 
-  // Detect Python path
-  let pythonPath = 'python3';
-  try {
-    execSync('python3 --version', { stdio: 'ignore' });
-  } catch {
+  if (!opts.repo) {
+    fail('--repo <path to your faulkner-db checkout> is required.\n' +
+      'Usage: npx faulkner-db-config setup --repo <path> [--python <venv python>] ' +
+      '[--password-env NAME] [--force]');
+  }
+  const serverPath = path.join(path.resolve(opts.repo), 'mcp_server', 'server_fastmcp.py');
+  if (!fs.existsSync(serverPath)) {
+    fail(`${serverPath} not found. --repo must point at a faulkner-db checkout.`);
+  }
+
+  const passwordVar = opts.passwordEnv || 'FALKORDB_PASSWORD';
+  const password = process.env[passwordVar];
+  if (!password) {
+    fail(`Environment variable ${passwordVar} is not set. Export the FalkorDB password ` +
+      '(the FALKORDB_PASSWORD value from docker/.env) and run setup again. ' +
+      'No password is written without it.');
+  }
+
+  let pythonPath = opts.python;
+  if (pythonPath) {
+    if (!fs.existsSync(pythonPath)) {
+      fail(`--python ${pythonPath} does not exist.`);
+    }
+    pythonPath = path.resolve(pythonPath);
+  } else {
+    pythonPath = 'python3';
     try {
-      execSync('python --version', { stdio: 'ignore' });
-      pythonPath = 'python';
+      execSync('python3 --version', { stdio: 'ignore' });
     } catch {
-      console.error('❌ Python 3.8+ not found. Please install Python.');
-      process.exit(1);
+      try {
+        execSync('python --version', { stdio: 'ignore' });
+        pythonPath = 'python';
+      } catch {
+        fail('Python 3.10+ not found. Install Python or pass --python <venv python>.');
+      }
     }
   }
 
-  // Use placeholder paths - user must update after cloning
   config.mcpServers['faulkner-db'] = {
     command: pythonPath,
-    args: ['-m', 'mcp_server.server'],
+    args: [serverPath],
     env: {
-      PYTHONPATH: '/path/to/faulkner-db',  // Update this path after cloning
       FALKORDB_HOST: 'localhost',
-      FALKORDB_PORT: '6379'
+      FALKORDB_PORT: '6380',
+      FALKORDB_PASSWORD: password
     }
   };
 
   if (writeClaudeConfig(configPath, config)) {
-    console.log('✅ Faulkner DB MCP server added to Claude config');
-    console.log('\n📋 Next steps:');
-    console.log('   1. Clone the repository:');
-    console.log('      git clone https://github.com/platano78/faulkner-db.git');
-    console.log('   2. Start the Docker stack:');
-    console.log('      cd faulkner-db/docker && docker-compose up -d');
-    console.log('   3. Restart Claude Desktop/Code');
-    console.log('   4. Verify with: npx faulkner-db-config status\n');
+    console.log('Faulkner DB MCP server added to Claude config');
+    console.log('\nNext steps:');
+    console.log('   1. Start FalkorDB: cd docker && docker compose up -d falkordb');
+    console.log('   2. Restart Claude Desktop/Code');
+    console.log('   3. Verify with: npx faulkner-db-config status\n');
   }
 }
 
 // Check status
 function status() {
-  console.log('🔍 Faulkner DB Status\n');
+  console.log('Faulkner DB Status\n');
 
   const configPath = getClaudeConfigPath();
   const config = readClaudeConfig(configPath);
 
-  console.log(`📍 Claude config: ${configPath}`);
-  console.log(`🐳 Docker available: ${checkDockerAvailable() ? 'Yes' : 'No'}`);
-  console.log(`⚙️  MCP configured: ${config.mcpServers?.['faulkner-db'] ? 'Yes' : 'No'}\n`);
+  console.log(`Claude config: ${configPath}`);
+  console.log(`Docker available: ${checkDockerAvailable() ? 'Yes' : 'No'}`);
+  console.log(`MCP configured: ${config.mcpServers?.['faulkner-db'] ? 'Yes' : 'No'}\n`);
 
   if (config.mcpServers?.['faulkner-db']) {
+    const shown = JSON.parse(JSON.stringify(config.mcpServers['faulkner-db']));
+    if (shown.env && shown.env.FALKORDB_PASSWORD) {
+      shown.env.FALKORDB_PASSWORD = '***';
+    }
     console.log('Configuration:');
-    console.log(JSON.stringify(config.mcpServers['faulkner-db'], null, 2));
+    console.log(JSON.stringify(shown, null, 2));
   }
 }
 
 // Remove configuration
 function remove() {
-  console.log('🗑️  Removing Faulkner DB from Claude config\n');
+  console.log('Removing Faulkner DB from Claude config\n');
 
   const configPath = getClaudeConfigPath();
-  let config = readClaudeConfig(configPath);
+  const config = readClaudeConfig(configPath);
 
   if (config.mcpServers?.['faulkner-db']) {
     delete config.mcpServers['faulkner-db'];
     if (writeClaudeConfig(configPath, config)) {
-      console.log('✅ Faulkner DB removed from Claude config');
+      console.log('Faulkner DB removed from Claude config');
       console.log('   Restart Claude Desktop/Code for changes to take effect.\n');
     }
   } else {
-    console.log('ℹ️  Faulkner DB was not configured\n');
+    console.log('Faulkner DB was not configured\n');
   }
 }
 
 // Main
 const args = process.argv.slice(2);
-const command = args[0] || 'setup';
 
-if (command === '--check-only') {
+if (args[0] === '--check-only') {
   // Silent check for postinstall
-  const configPath = getClaudeConfigPath();
-  const config = readClaudeConfig(configPath);
-  process.exit(config.mcpServers?.['faulkner-db'] ? 0 : 1);
+  let configured = false;
+  try {
+    const configPath = getClaudeConfigPath();
+    configured = fs.existsSync(configPath) &&
+      !!JSON.parse(fs.readFileSync(configPath, 'utf8')).mcpServers?.['faulkner-db'];
+  } catch {
+    configured = false;
+  }
+  process.exit(configured ? 0 : 1);
 }
+
+const hasCommand = args[0] !== undefined && !args[0].startsWith('--');
+const command = hasCommand ? args[0] : 'setup';
+const rest = hasCommand ? args.slice(1) : args;
 
 switch (command) {
   case 'setup':
-    setup();
+    setup(parseOptions(rest));
     break;
   case 'status':
     status();
@@ -188,6 +223,7 @@ switch (command) {
     remove();
     break;
   default:
-    console.log('Usage: npx faulkner-db-config [setup|status|remove]');
+    console.log('Usage: npx faulkner-db-config setup --repo <path> [--python <path>] ' +
+      '[--password-env NAME] [--force] | status | remove');
     process.exit(1);
 }
