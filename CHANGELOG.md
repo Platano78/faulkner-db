@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.1] - 2026-12-12
+
+### Fixed
+
+- **Docker Build workflow.** It ran `docker-compose` (not present on current runners) and copied
+  an env file with empty passwords, which the fail-closed compose file rejects. It now
+  generates throwaway passwords, builds and starts the stack with `docker compose up --wait`,
+  checks the visualization health endpoint, and tears the stack down, the same as the CI
+  `docker-build` job. Pushes publish the visualization image as
+  `ghcr.io/<owner>/faulkner-db-visualization`.
+- **Publish NPM Package workflow.** The package test matched two tarballs and failed; it now
+  checks the file `npm pack` produced. Node 22 replaces EOL Node 18. If no `NPM_TOKEN` secret
+  is configured the publish step emits a warning and skips instead of failing.
+- **`faulkner-db-config` npm helper** registered the legacy 7-tool server (`mcp_server.server`,
+  port 6379, placeholder path, no password). It now writes the entry the README documents:
+  `mcp_server/server_fastmcp.py`, port 6380, password from an environment variable. New
+  options `--repo`, `--python`, `--password-env`, `--force`; `status` hides the password.
+  Package version is now 1.9.1.
+
+### Removed
+
+- `docker/Dockerfile` and `docker/healthcheck.py`: dead files that nothing built or referenced
+  (their `CMD` pointed at a nonexistent `app/main.py`).
+- The committed `npm/faulkner-db-config-1.0.0.tgz`; `npm/*.tgz` is now git-ignored.
+
 ## [1.9.0] - 2026-12-05
 
 ### Added

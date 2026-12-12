@@ -58,7 +58,7 @@ except ImportError as e:
 # Initialize FastMCP server with MCP 2025-11-25 compliance
 mcp = FastMCP(
     name="faulkner-db",
-    version="1.9.0",
+    version="1.9.1",
 )
 
 # Tool 1: Add Decision
